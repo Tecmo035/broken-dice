@@ -229,12 +229,38 @@ namespace BrokenDice.Dice
             Changed?.Invoke();
         }
 
+        // ---------------------------------------------------------------- Oda geçişi
+
+        /// <summary>Havadaki tüm zarları anında ele döndürür (oda geçişinde).</summary>
+        public void RecallAll()
+        {
+            foreach (ThrownDie d in dice) if (d.State != DieState.InHand) d.Stow();
+            Changed?.Invoke();
+        }
+
+        /// <summary>Yerdeki çatlak zarları kaldırır. restore = true ise zarlar geri verilir.</summary>
+        public void ClearCracked(bool restore)
+        {
+            foreach (CrackedDiePickup p in cracked)
+            {
+                if (p == null) continue;
+                if (restore && !dead && dice.Count < maxDice) CreateDie();
+                Destroy(p.gameObject);
+            }
+            cracked.Clear();
+            Changed?.Invoke();
+        }
+
+        /// <summary>Zar maksimumda mı? (Kapılarda Zar işareti çıkmasın diye.)</summary>
+        public bool IsAtMax => dice.Count + cracked.Count >= maxDice;
+
         // ---------------------------------------------------------------- Zar ekleme (oda temizleme, sandık)
 
         /// <summary>Bir zar ekler. Maksimumdaysa false döner (oda temizlenince ya da Zar Sandığı'ndan).</summary>
         public bool AddDie()
         {
-            if (dead || dice.Count >= maxDice) return false;
+            // Yerdeki çatlak zarlar da yuva tutar: toplanınca geri gelecekleri için maksimum aşılmasın
+            if (dead || dice.Count + cracked.Count >= maxDice) return false;
             CreateDie();
             Changed?.Invoke();
             return true;

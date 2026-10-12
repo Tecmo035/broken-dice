@@ -137,6 +137,16 @@ namespace BrokenDice.Enemies
             EliteLabel = label.ToString();
         }
 
+        /// <summary>Zindan zorluğunu uygular (dalga sistemi doğduğu karede çağırır).</summary>
+        public void ApplyDifficulty(float healthMultiplier, float speedMultiplier)
+        {
+            if (healthMultiplier > 0f && !Mathf.Approximately(healthMultiplier, 1f))
+            {
+                health.SetMax(Mathf.Max(1, Mathf.RoundToInt(health.Max * healthMultiplier)), true);
+            }
+            if (speedMultiplier > 0f) SpeedMultiplier *= speedMultiplier;
+        }
+
         /// <summary>Çağırıcı elitin ürettiği küçük yaratık: küçük, zayıf, ödülsüz.</summary>
         public void MakeMinion()
         {

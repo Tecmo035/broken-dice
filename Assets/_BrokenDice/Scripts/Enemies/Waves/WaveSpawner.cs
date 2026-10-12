@@ -30,6 +30,9 @@ namespace BrokenDice.Enemies
         public bool IsCleared { get; private set; }
         public int CurrentWave { get; private set; } = -1;
 
+        /// <summary>Bu odada savaşılacak dalga var mı?</summary>
+        public bool HasEncounter => encounter != null && encounter.waves != null && encounter.waves.Length > 0;
+
         private int pendingSpawns;
 
         private void Start()
@@ -96,20 +99,28 @@ namespace BrokenDice.Enemies
             Shuffle(points);
             int pointIndex = 0;
 
+            DifficultySettings difficulty = DifficultySettings.Current;
+
             foreach (EncounterDefinition.WaveEntry entry in wave.entries)
             {
                 if (entry == null || entry.enemyPrefab == null) continue;
 
-                for (int n = 0; n < entry.count; n++)
+                // Zorluk düşman sayısını artırabilir (kesirli kısım ihtimal olarak eklenir)
+                float scaled = entry.count * difficulty.enemyCountMultiplier;
+                int count = Mathf.Max(1, Mathf.FloorToInt(scaled) + (UnityEngine.Random.value < scaled % 1f ? 1 : 0));
+
+                for (int n = 0; n < count; n++)
                 {
                     Vector3 position = PickPosition(points, ref pointIndex);
-                    float eliteChance = wave.eliteChance;
+                    float eliteChance = Mathf.Clamp01(wave.eliteChance + difficulty.eliteChanceBonus);
                     pendingSpawns++;
 
                     SpawnWarning.Spawn(entry.enemyPrefab, position, spawnWarningTime, enemy =>
                     {
                         pendingSpawns--;
-                        if (enemy != null && UnityEngine.Random.value < eliteChance) MakeElite(enemy);
+                        if (enemy == null) return;
+                        enemy.ApplyDifficulty(difficulty.enemyHealthMultiplier, difficulty.enemySpeedMultiplier);
+                        if (UnityEngine.Random.value < eliteChance) MakeElite(enemy);
                     });
                 }
             }

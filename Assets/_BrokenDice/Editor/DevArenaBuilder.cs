@@ -40,12 +40,18 @@ namespace BrokenDice.EditorTools
         private const float WallHeight = 3f;
         private const float WallThickness = 1f;
 
-        [MenuItem("Broken Dice/Geliştirici/Test Arenası Oluştur", priority = 0)]
-        public static void BuildTestArena()
+        /// <summary>Test sahnelerinin ortak kullandığı prefab ve materyaller.</summary>
+        internal struct CoreAssets
         {
-            if (!UIBuilder.CheckTextMeshPro()) return;
-            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            public GameObject player;
+            public GameObject hud;
+            public GameObject[] enemies;
+            public Material floor, wall, cover, accent;
+        }
 
+        /// <summary>Oyuncu, zar, düşman ve UI prefablarını kurar (her iki test sahnesi de kullanır).</summary>
+        internal static CoreAssets BuildCoreAssets()
+        {
             EnsureFolder(MaterialDir);
             EnsureFolder(PrefabDir + "/Dice");
             EnsureFolder(PrefabDir + "/Pickups");
@@ -53,36 +59,54 @@ namespace BrokenDice.EditorTools
             EnsureFolder(SceneDir);
 
             // Gri kutu paleti: nötr griler, oyuncuya ait şeyler altın (okunabilirlik kuralı)
-            Material floor = GetOrCreateMaterial("GB_Zemin", new Color(0.62f, 0.62f, 0.64f));
-            Material wall = GetOrCreateMaterial("GB_Duvar", new Color(0.46f, 0.46f, 0.50f));
-            Material cover = GetOrCreateMaterial("GB_Siper", new Color(0.36f, 0.36f, 0.40f));
+            CoreAssets core = new CoreAssets
+            {
+                floor = GetOrCreateMaterial("GB_Zemin", new Color(0.62f, 0.62f, 0.64f)),
+                wall = GetOrCreateMaterial("GB_Duvar", new Color(0.46f, 0.46f, 0.50f)),
+                cover = GetOrCreateMaterial("GB_Siper", new Color(0.36f, 0.36f, 0.40f)),
+                accent = GetOrCreateMaterial("GB_Vurgu", new Color(0.95f, 0.76f, 0.31f)),
+            };
             Material playerMat = GetOrCreateMaterial("GB_Oyuncu", new Color(0.24f, 0.55f, 0.85f));
-            Material accent = GetOrCreateMaterial("GB_Vurgu", new Color(0.95f, 0.76f, 0.31f));
             Material crackedMat = GetOrCreateMaterial("GB_ZarCatlak", new Color(0.55f, 0.20f, 0.15f));
             Material currencyMat = GetOrCreateMaterial("GB_Kirinti", new Color(1f, 0.82f, 0.35f), new Color(1f, 0.7f, 0.2f) * 1.5f);
 
             // Prefablar (bağımlılık sırasıyla)
-            ThrownDie diePrefab = BuildDiePrefab(accent);
+            ThrownDie diePrefab = BuildDiePrefab(core.accent);
             CrackedDiePickup crackedPrefab = BuildCrackedDiePrefab(crackedMat);
             CurrencyPickup currencyPrefab = BuildCurrencyPrefab(currencyMat);
-            GameObject[] enemyPrefabs = EnemyBuilder.BuildAll(currencyPrefab, accent);
-            GameObject playerPrefab = BuildPlayerPrefab(playerMat, accent, diePrefab, crackedPrefab);
-            GameObject hudPrefab = UIBuilder.BuildPrefabs(false);
+            core.enemies = EnemyBuilder.BuildAll(currencyPrefab, core.accent);
+            core.player = BuildPlayerPrefab(playerMat, core.accent, diePrefab, crackedPrefab);
+            core.hud = UIBuilder.BuildPrefabs(false);
+            return core;
+        }
+
+        /// <summary>Kamera, HUD ve EventSystem'i açık sahneye ekler.</summary>
+        internal static void AddCameraAndUI(Transform target, GameObject hudPrefab)
+        {
+            SetupCamera(target);
+            PrefabUtility.InstantiatePrefab(hudPrefab);
+            GameObject eventSystem = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
+            eventSystem.transform.SetAsLastSibling();
+        }
+
+        [MenuItem("Broken Dice/Geliştirici/Test Arenası Oluştur", priority = 0)]
+        public static void BuildTestArena()
+        {
+            if (!UIBuilder.CheckTextMeshPro()) return;
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+
+            CoreAssets core = BuildCoreAssets();
 
             // Sahne
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
 
-            BuildArena(floor, wall, cover);
+            BuildArena(core.floor, core.wall, core.cover);
 
-            GameObject player = (GameObject)PrefabUtility.InstantiatePrefab(playerPrefab);
+            GameObject player = (GameObject)PrefabUtility.InstantiatePrefab(core.player);
             player.transform.position = new Vector3(0f, 0.05f, -8f);
 
-            SetupCamera(player.transform);
-            BuildWaveSpawner(EnemyBuilder.BuildTestEncounter(enemyPrefabs));
-
-            PrefabUtility.InstantiatePrefab(hudPrefab);
-            GameObject eventSystem = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
-            eventSystem.transform.SetAsLastSibling();
+            AddCameraAndUI(player.transform, core.hud);
+            BuildWaveSpawner(EnemyBuilder.BuildTestEncounter(core.enemies));
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuildSettings(ScenePath);
@@ -332,7 +356,7 @@ namespace BrokenDice.EditorTools
             return material;
         }
 
-        private static void AddSceneToBuildSettings(string path)
+        internal static void AddSceneToBuildSettings(string path)
         {
             var scenes = EditorBuildSettings.scenes.ToList();
             if (scenes.Any(s => s.path == path)) return;

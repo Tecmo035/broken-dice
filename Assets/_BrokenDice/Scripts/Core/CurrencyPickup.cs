@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using BrokenDice.Player;
 using UnityEngine;
 
@@ -32,6 +33,17 @@ namespace BrokenDice.Core
         private bool attracted;
 
         public int Value { get => value; set => this.value = Mathf.Max(1, value); }
+
+        private static readonly List<CurrencyPickup> All = new List<CurrencyPickup>();
+
+        /// <summary>Yerdeki tüm Kırıntıları oyuncuya çeker (oda temizlenince).</summary>
+        public static void AttractAll()
+        {
+            foreach (CurrencyPickup p in All) if (p != null) p.attracted = true;
+        }
+
+        private void OnEnable() => All.Add(this);
+        private void OnDisable() => All.Remove(this);
 
         /// <summary>Düşmandan çıkarken çağrılır: parçayı rastgele bir noktaya saçar.</summary>
         public void Scatter(Vector3 origin, float radius)

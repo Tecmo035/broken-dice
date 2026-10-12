@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 33a31eb8bc55a3e4b83812c3496e4f56, type: 3}
+  m_Name: Dungeon_Mahzen_2
+  m_EditorClassIdentifier: Assembly-CSharp::BrokenDice.Dungeons.DungeonDefinition
+  displayName: Mahzen 2
+  realm: {fileID: 11400000, guid: 4149267211cf1f349a9e53d1c683f467, type: 2}
+  number: 2
+  next: {fileID: 11400000, guid: cce9af19edc666d429279829dce009ee, type: 2}
+  isBossDungeon: 0
+  bossApproachRooms: {x: 2, y: 3}
+  minRoomsOverride: 0
+  maxRoomsOverride: 0
+  enemyHealthMultiplier: 1.15
+  enemySpeedMultiplier: 1.03
+  enemyCountMultiplier: 1.1
+  eliteChanceBonus: 0.05
+  completionCurrency: 30

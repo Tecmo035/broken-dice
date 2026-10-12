@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 907d8fe48b01aff4aaa2c0c3e22957c8, type: 3}
+  m_Name: Realm_Mahzen
+  m_EditorClassIdentifier: Assembly-CSharp::BrokenDice.Dungeons.RealmDefinition
+  displayName: Mahzen
+  realmIndex: 1
+  themeColor: {r: 0.3, g: 0.6, b: 0.35, a: 1}
+  minRooms: 5
+  maxRooms: 9
+  normalRooms:
+  - {fileID: 5309803604146677204, guid: 31266f65c05dd614898fdeec3f34e9e1, type: 3}
+  - {fileID: 7511892045543730491, guid: 5af6702f13220b5448c76afd4f1d8311, type: 3}
+  - {fileID: 6619455454311944870, guid: cc4f6efcaf4c3a04ab47d3c37550fde1, type: 3}
+  eliteRooms:
+  - {fileID: 4440118272974729300, guid: 8cb9e5f1fff6c47458c3c9f4b4cc2572, type: 3}
+  bossArena: {fileID: 7755030583213134576, guid: cee4641fec6c2f94e9bbd8caf37869e4, type: 3}
+  dungeons:
+  - {fileID: 11400000, guid: a0f8d011ee5503a46b0b026aa15071a9, type: 2}
+  - {fileID: 11400000, guid: 93992d01df049fb41926d79b84301d12, type: 2}
+  - {fileID: 11400000, guid: cce9af19edc666d429279829dce009ee, type: 2}
+  - {fileID: 11400000, guid: 22cc2f54bfea0ef4a95045fc52b66466, type: 2}
+  - {fileID: 11400000, guid: 4ef97ab8456989a4fa82c89230b79e40, type: 2}
