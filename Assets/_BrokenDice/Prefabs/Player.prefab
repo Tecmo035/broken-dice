@@ -13,8 +13,10 @@ GameObject:
   - component: {fileID: 2192234621106472362}
   - component: {fileID: 4288760685595906607}
   - component: {fileID: 1911185751597421503}
-  - component: {fileID: 3545079561035710647}
+  - component: {fileID: 6002216846788390303}
+  - component: {fileID: 5210017569941941441}
   - component: {fileID: 3824341698098817781}
+  - component: {fileID: 1220264052769733628}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -109,7 +111,7 @@ MonoBehaviour:
   dashDuration: 0.18
   dashCooldown: 0.8
   viewCamera: {fileID: 0}
---- !u!114 &3545079561035710647
+--- !u!114 &6002216846788390303
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -118,11 +120,36 @@ MonoBehaviour:
   m_GameObject: {fileID: 2780480867160902799}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5dca53641b055dc499fb138ba7728a8f, type: 3}
+  m_Script: {fileID: 11500000, guid: 22322762bb4c64e41bfd5dee3a50dd09, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::BrokenDice.Combat.Health
-  maxHealth: 5
+  m_EditorClassIdentifier: Assembly-CSharp::BrokenDice.Combat.CombatModifiers
+  strengthBonus: 0
+  itemMultiplier: 1
+  buffMultiplier: 1
+  criticalMultiplier: 2
+  throwSpeedMultiplier: 1
+  spinTimeMultiplier: 1
+--- !u!114 &5210017569941941441
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2780480867160902799}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 667bbd2adb6e1e34595b6cb3244f6eb3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BrokenDice.Dice.DiceHand
+  startingDice: 3
+  maxDice: 3
+  faces: 6
+  diePrefab: {fileID: 3240881047770736425, guid: 6b2fe092136b0ca4bba87afb2bca4f17, type: 3}
+  crackedDiePrefab: {fileID: 8913069256548718753, guid: 5942899118dea6942a0395d66ef42a24, type: 3}
   invulnerabilityAfterHit: 0.6
+  crackedDieLifetime: 3
+  blinkRate: 14
+  crackKnockDistance: {x: 2.5, y: 3.5}
 --- !u!114 &3824341698098817781
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -136,6 +163,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BrokenDice.Player.PlayerRoot
   throwPoint: {fileID: 6996074019382123505}
+--- !u!114 &1220264052769733628
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2780480867160902799}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 58512e79227a3c340a14133f470f41d4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BrokenDice.Player.PlayerDiceAttack
+  minThrowInterval: 0.1
 --- !u!1 &4200420544430425724
 GameObject:
   m_ObjectHideFlags: 0
