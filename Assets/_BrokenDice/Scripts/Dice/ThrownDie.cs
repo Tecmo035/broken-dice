@@ -58,6 +58,7 @@ namespace BrokenDice.Dice
         private Vector3 hoverOffset;
         private float currentReturnSpeed;
         private bool spinningOnWall;
+        private float holdTimer;
 
         /// <summary>Zarın durumu.</summary>
         public DieState State { get; private set; } = DieState.InHand;
@@ -77,6 +78,7 @@ namespace BrokenDice.Dice
 
             transform.position = origin;
             travelled = 0f;
+            holdTimer = 0f;
             target = null;
             targetTransform = null;
             State = DieState.Outbound;
@@ -119,7 +121,18 @@ namespace BrokenDice.Dice
             {
                 transform.position += direction * Mathf.Max(0f, hit.distance);
 
-                if (damageable != null) BeginSpin(damageable, hit.collider.transform);
+                if (damageable != null)
+                {
+                    // Kalkan gibi özel durumlar: zar sonuç atmadan geri seker
+                    IDieContactHandler contact = hit.collider.GetComponentInParent<IDieContactHandler>();
+                    if (contact != null && contact.OnDieContact(direction) == DieContactResult.Deflect)
+                    {
+                        DamageNumbers.Show(transform.position + Vector3.up * 0.4f, "ENGELLENDİ", UITextKey.Hint, 1f, 40f);
+                        BeginReturn();
+                        return;
+                    }
+                    BeginSpin(damageable, hit.collider.transform);
+                }
                 else BeginWallSpin();
                 return;
             }
@@ -191,6 +204,14 @@ namespace BrokenDice.Dice
                 transform.position = Vector3.Lerp(transform.position, goal, 1f - Mathf.Exp(-followSharpness * dt));
             }
 
+            // Zar Yutan gibi düşmanlar zarı sonuçtan sonra bir süre tutar
+            if (holdTimer > 0f)
+            {
+                holdTimer -= dt;
+                if (holdTimer <= 0f || targetTransform == null || target == null || !target.IsAlive) BeginReturn();
+                return;
+            }
+
             timer -= dt;
             if (timer <= 0f) Resolve();
         }
@@ -210,10 +231,31 @@ namespace BrokenDice.Dice
                 Vector3 point = targetTransform.position + Vector3.up * 1.2f;
                 GameObject source = owner != null ? owner.gameObject : gameObject;
 
-                if (target.TakeDamage(new DamageInfo(damage, point, source, critical)))
+                // Zırhlı, Sayı Laneti gibi kurallar hasarı değiştirebilir
+                string label = null;
+                foreach (IDieDamageModifier modifier in targetTransform.GetComponents<IDieDamageModifier>())
+                {
+                    modifier.ModifyDieDamage(LastRoll, faces, ref damage, ref label);
+                }
+
+                if (damage <= 0)
+                {
+                    DamageNumbers.Show(point, string.IsNullOrEmpty(label) ? "ETKİSİZ" : label, UITextKey.Hint, 1f, 50f);
+                }
+                else if (target.TakeDamage(new DamageInfo(damage, point, source, critical)))
                 {
                     DamageNumbers.ShowDamage(point, damage, critical);
                     PlayFeedback(critical);
+                }
+
+                // Zarı tutan düşman
+                IDieHoldHandler holder = targetTransform.GetComponent<IDieHoldHandler>();
+                float hold = holder != null && target.IsAlive ? holder.GetHoldTime() : 0f;
+                if (hold > 0f)
+                {
+                    holdTimer = hold;
+                    DamageNumbers.Show(transform.position + Vector3.up * 0.4f, "TUTULDU", UITextKey.Hint, 1f, 40f);
+                    return;
                 }
             }
 
@@ -233,6 +275,7 @@ namespace BrokenDice.Dice
 
         private void BeginReturn()
         {
+            holdTimer = 0f;
             target = null;
             targetTransform = null;
             currentReturnSpeed = returnSpeed * SpeedMultiplier * 0.6f;

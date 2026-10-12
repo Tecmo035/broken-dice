@@ -877,6 +877,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BrokenDice.UI.EnemyHealthBars
   prefab: {fileID: 313199880078894662, guid: 0ffb0f143a46dde45beadfeb838c06a5, type: 3}
+  labelPrefab: {fileID: 5314273086358976371, guid: edb7ecd0418619748b21e99884d3638f, type: 3}
 --- !u!1 &2362336951612234895
 GameObject:
   m_ObjectHideFlags: 0

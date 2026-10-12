@@ -27,6 +27,7 @@ namespace BrokenDice.EditorTools
         private const string DiceIconPath = UIPrefabDir + "/DiceIcon.prefab";
         private const string DamageNumberPath = UIPrefabDir + "/DamageNumber.prefab";
         private const string EnemyBarPath = UIPrefabDir + "/EnemyHealthBar.prefab";
+        private const string EliteLabelPath = UIPrefabDir + "/EliteLabel.prefab";
 
         // ------------------------------------------------------------------ Menüler
 
@@ -106,6 +107,7 @@ namespace BrokenDice.EditorTools
             theme.AddIfMissing(Txt(UITextKey.Title, new Color(0.96f, 0.9f, 0.74f), 76f, FontStyles.Bold, 0f, Color.black));
             theme.AddIfMissing(Txt(UITextKey.Body, new Color(0.8f, 0.75f, 0.66f), 34f, FontStyles.Italic, 0f, Color.black));
             theme.AddIfMissing(Txt(UITextKey.Hint, new Color(0.62f, 0.58f, 0.5f), 26f, FontStyles.Normal, 0f, Color.black));
+            theme.AddIfMissing(Txt(UITextKey.EliteLabel, new Color(0.85f, 0.6f, 1f), 20f, FontStyles.Bold, 0.2f, Color.black));
 
             EditorUtility.SetDirty(theme);
             AssetDatabase.SaveAssets();
@@ -133,8 +135,44 @@ namespace BrokenDice.EditorTools
             DiceIconView diceIcon = LoadOrBuild(DiceIconPath, overwrite, BuildDiceIcon).GetComponent<DiceIconView>();
             DamageNumberView damageNumber = LoadOrBuild(DamageNumberPath, overwrite, BuildDamageNumber).GetComponent<DamageNumberView>();
             EnemyHealthBarView enemyBar = LoadOrBuild(EnemyBarPath, overwrite, BuildEnemyBar).GetComponent<EnemyHealthBarView>();
+            EliteLabelView eliteLabel = LoadOrBuild(EliteLabelPath, overwrite, BuildEliteLabel).GetComponent<EliteLabelView>();
 
-            return LoadOrBuild(HudPrefabPath, overwrite, () => BuildHud(diceIcon, damageNumber, enemyBar));
+            LoadOrBuild(HudPrefabPath, overwrite, () => BuildHud(diceIcon, damageNumber, enemyBar));
+
+            // Eski HUD prefabında sonradan eklenen bağlantılar boşsa doldurulur (yerleşim değişiklikleri korunur)
+            PatchHud(eliteLabel);
+            return AssetDatabase.LoadAssetAtPath<GameObject>(HudPrefabPath);
+        }
+
+        private static void PatchHud(EliteLabelView eliteLabel)
+        {
+            GameObject root = PrefabUtility.LoadPrefabContents(HudPrefabPath);
+            bool changed = false;
+
+            EnemyHealthBars bars = root.GetComponentInChildren<EnemyHealthBars>(true);
+            if (bars != null)
+            {
+                SerializedObject so = new SerializedObject(bars);
+                SerializedProperty p = so.FindProperty("labelPrefab");
+                if (p.objectReferenceValue == null)
+                {
+                    p.objectReferenceValue = eliteLabel;
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                    changed = true;
+                }
+            }
+
+            if (changed) PrefabUtility.SaveAsPrefabAsset(root, HudPrefabPath);
+            PrefabUtility.UnloadPrefabContents(root);
+        }
+
+        private static GameObject BuildEliteLabel()
+        {
+            GameObject root = UIObject("EliteLabel", null);
+            Size(root, 360f, 32f);
+            Text(root, UITextKey.EliteLabel, "ELİT");
+            root.AddComponent<EliteLabelView>();
+            return root;
         }
 
         private static GameObject LoadOrBuild(string path, bool overwrite, System.Func<GameObject> build)

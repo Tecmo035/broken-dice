@@ -35,7 +35,6 @@ namespace BrokenDice.EditorTools
         private const string DiePrefabPath = PrefabDir + "/Dice/Die.prefab";
         private const string CrackedDiePrefabPath = PrefabDir + "/Dice/CrackedDie.prefab";
         private const string CurrencyPrefabPath = PrefabDir + "/Pickups/Currency.prefab";
-        private const string ChaserPrefabPath = PrefabDir + "/Enemies/Enemy_Chaser.prefab";
 
         private const float ArenaSize = 30f;
         private const float WallHeight = 3f;
@@ -59,7 +58,6 @@ namespace BrokenDice.EditorTools
             Material cover = GetOrCreateMaterial("GB_Siper", new Color(0.36f, 0.36f, 0.40f));
             Material playerMat = GetOrCreateMaterial("GB_Oyuncu", new Color(0.24f, 0.55f, 0.85f));
             Material accent = GetOrCreateMaterial("GB_Vurgu", new Color(0.95f, 0.76f, 0.31f));
-            Material enemyMat = GetOrCreateMaterial("GB_Dusman", new Color(0.62f, 0.22f, 0.20f));
             Material crackedMat = GetOrCreateMaterial("GB_ZarCatlak", new Color(0.55f, 0.20f, 0.15f));
             Material currencyMat = GetOrCreateMaterial("GB_Kirinti", new Color(1f, 0.82f, 0.35f), new Color(1f, 0.7f, 0.2f) * 1.5f);
 
@@ -67,7 +65,7 @@ namespace BrokenDice.EditorTools
             ThrownDie diePrefab = BuildDiePrefab(accent);
             CrackedDiePickup crackedPrefab = BuildCrackedDiePrefab(crackedMat);
             CurrencyPickup currencyPrefab = BuildCurrencyPrefab(currencyMat);
-            GameObject chaserPrefab = BuildChaserPrefab(enemyMat, accent, currencyPrefab);
+            GameObject[] enemyPrefabs = EnemyBuilder.BuildAll(currencyPrefab, accent);
             GameObject playerPrefab = BuildPlayerPrefab(playerMat, accent, diePrefab, crackedPrefab);
             GameObject hudPrefab = UIBuilder.BuildPrefabs(false);
 
@@ -80,7 +78,7 @@ namespace BrokenDice.EditorTools
             player.transform.position = new Vector3(0f, 0.05f, -8f);
 
             SetupCamera(player.transform);
-            BuildSpawner(chaserPrefab);
+            BuildWaveSpawner(EnemyBuilder.BuildTestEncounter(enemyPrefabs));
 
             PrefabUtility.InstantiatePrefab(hudPrefab);
             GameObject eventSystem = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
@@ -128,41 +126,6 @@ namespace BrokenDice.EditorTools
             Wire(pickup, "visual", visual.transform);
 
             return Save(root, CurrencyPrefabPath).GetComponent<CurrencyPickup>();
-        }
-
-        // ------------------------------------------------------------------ Düşman
-
-        private static GameObject BuildChaserPrefab(Material bodyMat, Material eyeMat, CurrencyPickup currency)
-        {
-            GameObject root = new GameObject("Enemy_Chaser");
-
-            NavMeshAgent agent = root.AddComponent<NavMeshAgent>();
-            agent.radius = 0.45f;
-            agent.height = 2f;
-            agent.stoppingDistance = 1.2f;
-            agent.acceleration = 40f;
-            agent.angularSpeed = 720f;
-
-            CapsuleCollider col = root.AddComponent<CapsuleCollider>();
-            col.center = new Vector3(0f, 1f, 0f);
-            col.height = 2f;
-            col.radius = 0.45f;
-
-            Health health = root.AddComponent<Health>();
-            SetInt(health, "maxHealth", 40);
-
-            GameObject body = Primitive(PrimitiveType.Capsule, "Body", root.transform, new Vector3(0f, 1f, 0f), new Vector3(0.9f, 1f, 0.9f), bodyMat);
-            Primitive(PrimitiveType.Cube, "Eyes", root.transform, new Vector3(0f, 1.55f, 0.4f), new Vector3(0.5f, 0.12f, 0.12f), eyeMat);
-
-            EnemyChaser chaser = root.AddComponent<EnemyChaser>();
-            Wire(chaser, "currencyPrefab", currency);
-            SerializedObject so = new SerializedObject(chaser);
-            SerializedProperty renderers = so.FindProperty("bodyRenderers");
-            renderers.arraySize = 1;
-            renderers.GetArrayElementAtIndex(0).objectReferenceValue = body.GetComponent<Renderer>();
-            so.ApplyModifiedPropertiesWithoutUndo();
-
-            return Save(root, ChaserPrefabPath);
         }
 
         // ------------------------------------------------------------------ Oyuncu
@@ -244,9 +207,9 @@ namespace BrokenDice.EditorTools
             arenaObject.AddComponent<RuntimeNavMeshBaker>();
         }
 
-        private static void BuildSpawner(GameObject enemyPrefab)
+        private static void BuildWaveSpawner(EncounterDefinition encounter)
         {
-            GameObject spawner = new GameObject("DevEnemySpawner");
+            GameObject spawner = new GameObject("WaveSpawner");
             Vector3[] points =
             {
                 new Vector3(-11f, 0f, 11f), new Vector3(11f, 0f, 11f),
@@ -260,8 +223,12 @@ namespace BrokenDice.EditorTools
                 p.transform.position = points[i];
             }
 
-            DevEnemySpawner component = spawner.AddComponent<DevEnemySpawner>();
-            Wire(component, "enemyPrefab", enemyPrefab);
+            // Test arenasında dalgalar bitince baştan başlar
+            WaveSpawner component = spawner.AddComponent<WaveSpawner>();
+            SerializedObject so = new SerializedObject(component);
+            so.FindProperty("encounter").objectReferenceValue = encounter;
+            so.FindProperty("loopForTesting").boolValue = true;
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         // ------------------------------------------------------------------ Kamera
@@ -337,7 +304,7 @@ namespace BrokenDice.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static Material GetOrCreateMaterial(string name, Color color, Color? emission = null)
+        internal static Material GetOrCreateMaterial(string name, Color color, Color? emission = null)
         {
             string path = MaterialDir + "/" + name + ".mat";
             Material material = AssetDatabase.LoadAssetAtPath<Material>(path);

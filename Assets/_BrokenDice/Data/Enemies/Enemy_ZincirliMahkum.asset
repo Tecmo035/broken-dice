@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5186d2fe4afdabf43b403db40586d1da, type: 3}
+  m_Name: Enemy_ZincirliMahkum
+  m_EditorClassIdentifier: Assembly-CSharp::BrokenDice.Enemies.EnemyDefinition
+  displayName: "Zincirli Mahk\xFBm"
+  maxHealth: 30
+  movement: 1
+  moveSpeed: 3
+  turnSpeed: 720
+  preferredDistance: 8
+  retreatDistance: 5
+  attacks:
+  - {fileID: 11400000, guid: 7e30aaa0e1bd41747a79a9989d64f97d, type: 2}
+  deathEffects: []
+  minCurrency: 1
+  maxCurrency: 3
+  healthBarHeight: 2.4

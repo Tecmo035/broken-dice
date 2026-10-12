@@ -43,5 +43,6 @@ namespace BrokenDice.UI
         Title = 30,
         Body = 31,
         Hint = 32,
+        EliteLabel = 33,
     }
 }

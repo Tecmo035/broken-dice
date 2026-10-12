@@ -148,3 +148,10 @@ MonoBehaviour:
     fontStyle: 0
     outlineWidth: 0
     outlineColor: {r: 0, g: 0, b: 0, a: 1}
+  - key: 33
+    font: {fileID: 0}
+    color: {r: 0.85, g: 0.6, b: 1, a: 1}
+    fontSize: 20
+    fontStyle: 1
+    outlineWidth: 0.2
+    outlineColor: {r: 0, g: 0, b: 0, a: 1}
