@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5186d2fe4afdabf43b403db40586d1da, type: 3}
+  m_Name: Enemy_KokSarmasik
+  m_EditorClassIdentifier: Assembly-CSharp::BrokenDice.Enemies.EnemyDefinition
+  displayName: "K\xF6k Sarma\u015F\u0131k"
+  isBoss: 0
+  bossSubtitle: 
+  maxHealth: 35
+  movement: 2
+  moveSpeed: 0
+  speedRelativeToPlayer: 0
+  maxSpeedRelativeToPlayer: 1.35
+  turnSpeed: 360
+  preferredDistance: 8
+  retreatDistance: 5
+  strafes: 1
+  leadChance: 0.35
+  staggerResistance: 1
+  attacks:
+  - {fileID: 11400000, guid: a417c581805a2a740aba520398fb47c4, type: 2}
+  deathEffects: []
+  minCurrency: 1
+  maxCurrency: 3
+  healthBarHeight: 2.4

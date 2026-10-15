@@ -22,7 +22,11 @@ namespace BrokenDice.Dungeons
         [Header("Odalar")]
         [Tooltip("Normal odalar bu havuzdan rastgele seçilir.")] public Room[] normalRooms;
         [Tooltip("Zindanın son odası (elit) bu havuzdan seçilir.")] public Room[] eliteRooms;
-        [Tooltip("Boss zindanının son odası.")] public Room bossArena;
+        [Tooltip("Boss bölümünün son odası.")] public Room bossArena;
+
+        [Header("Kalıcı güç")]
+        [Tooltip("Bu temanın bossu yenilince kazanılan kalıcı güç (stat şartsız, her bölüme takılı başlar).")]
+        public BrokenDice.Boons.BoonDefinition facePower;
 
         [Header("Zindanlar (sırayla)")]
         public DungeonDefinition[] dungeons;

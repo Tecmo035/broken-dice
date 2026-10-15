@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 481f7f1853c2bd040ab9281d4835b24e, type: 3}
+  m_Name: Relic_KemikYumruk
+  m_EditorClassIdentifier: Assembly-CSharp::BrokenDice.Boons.RelicDefinition
+  displayName: Kemik Yumruk
+  description: "Taban hasar\u0131n +2 olur."
+  flavor: "Biri bunu ta\u015F\u0131rken \xF6lm\xFC\u015F. Sen daha dikkatli ol."
+  icon: {fileID: 0}
+  requiredStat: 1
+  requiredValue: 6
+  effects:
+  - type: 6
+    value: 2
+  isFacePower: 0
+  price: 80

@@ -24,8 +24,8 @@ namespace BrokenDice.Rooms
 
         [Header("Ödüller")]
         [Tooltip("Kırıntı sandığından çıkan miktar.")] public int currencyChestAmount = 12;
+        [Tooltip("Elit odanın sonundaki sandıktan çıkan Kırıntı (normal sandıktan fazla).")] public int eliteChestAmount = 25;
         [Tooltip("Oda temizlenince zar maksimumdaysa verilen Kırıntı.")] public int currencyWhenDiceFull = 3;
-        [Tooltip("GEÇİCİ: Lütuf sistemi (Aşama 7) gelene kadar Lütuf sandığının verdiği hasar artışı.")] public float boonPlaceholderBonus = 0.1f;
 
         private static RoomAssets instance;
 

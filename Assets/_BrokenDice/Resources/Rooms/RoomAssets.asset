@@ -20,5 +20,5 @@ MonoBehaviour:
   bossColor: {r: 0.55, g: 0, b: 0.05, a: 1}
   finishColor: {r: 0.4, g: 0.8, b: 1, a: 1}
   currencyChestAmount: 12
+  eliteChestAmount: 25
   currencyWhenDiceFull: 3
-  boonPlaceholderBonus: 0.1

@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 145fffae2da3c01498434cb6e631bc12, type: 3}
+  m_Name: Boon_GolgeAdim
+  m_EditorClassIdentifier: Assembly-CSharp::BrokenDice.Boons.BoonDefinition
+  displayName: "G\xF6lge Ad\u0131m"
+  description: "Dash bekleme s\xFCresi %35 k\u0131sal\u0131r."
+  flavor: 
+  icon: {fileID: 0}
+  requiredStat: 2
+  requiredValue: 8
+  effects:
+  - type: 10
+    value: 0.35
+  isFacePower: 0

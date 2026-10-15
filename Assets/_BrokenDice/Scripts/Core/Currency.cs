@@ -5,7 +5,7 @@ namespace BrokenDice.Core
     /// <summary>
     /// Kader Kırıntısı: oyunun tek kaynağı (hem para hem deneyim).
     /// Kural: asla azalmaz, ölünce kaybolmaz; sadece Sığınak'ta harcanır.
-    /// Şimdilik oturum boyunca tutulur; kalıcı kayıt (JSON) Aşama 8'de bağlanacak.
+    /// SaveSystem ile diske kaydedilir.
     /// </summary>
     public static class Currency
     {
@@ -32,7 +32,7 @@ namespace BrokenDice.Core
             return true;
         }
 
-        /// <summary>Kayıttan yükleme için (Aşama 8).</summary>
+        /// <summary>Kayıttan yükleme.</summary>
         public static void Load(int value)
         {
             Amount = Math.Max(0, value);

@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5186d2fe4afdabf43b403db40586d1da, type: 3}
+  m_Name: Enemy_KemikFare
+  m_EditorClassIdentifier: Assembly-CSharp::BrokenDice.Enemies.EnemyDefinition
+  displayName: Kemik Fare
+  isBoss: 0
+  bossSubtitle: 
+  maxHealth: 12
+  movement: 0
+  moveSpeed: 5.2
+  speedRelativeToPlayer: 0
+  maxSpeedRelativeToPlayer: 1.35
+  turnSpeed: 900
+  preferredDistance: 8
+  retreatDistance: 5
+  strafes: 1
+  leadChance: 0.35
+  staggerResistance: 0
+  attacks:
+  - {fileID: 11400000, guid: f8aeaece5b9a0b243b8d118a799f64b1, type: 2}
+  deathEffects: []
+  minCurrency: 0
+  maxCurrency: 1
+  healthBarHeight: 1.3

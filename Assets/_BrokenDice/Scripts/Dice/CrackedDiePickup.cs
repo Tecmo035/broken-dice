@@ -25,9 +25,13 @@ namespace BrokenDice.Dice
         /// <summary>Kalan sürenin oranı (1 = yeni düştü, 0 = kayboluyor). HUD kullanır.</summary>
         public float Remaining01 => lifetime > 0f ? Mathf.Clamp01(remaining / lifetime) : 0f;
 
-        public void Init(DiceHand hand, Vector3 from, Vector3 to, float duration)
+        /// <summary>Çatlayan zarın yüz sayısı (toplanınca aynı zar geri gelir).</summary>
+        public int Faces { get; private set; } = 6;
+
+        public void Init(DiceHand hand, Vector3 from, Vector3 to, float duration, int faces = 6)
         {
             owner = hand;
+            Faces = faces;
             lifetime = remaining = duration;
             startPosition = from;
             restPosition = FindGround(to);

@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5186d2fe4afdabf43b403db40586d1da, type: 3}
+  m_Name: Enemy_KalkanliGardiyan
+  m_EditorClassIdentifier: Assembly-CSharp::BrokenDice.Enemies.EnemyDefinition
+  displayName: "Kalkanl\u0131 Gardiyan"
+  isBoss: 0
+  bossSubtitle: 
+  maxHealth: 55
+  movement: 0
+  moveSpeed: 2.8
+  speedRelativeToPlayer: 0
+  maxSpeedRelativeToPlayer: 1.35
+  turnSpeed: 160
+  preferredDistance: 8
+  retreatDistance: 5
+  strafes: 1
+  leadChance: 0.35
+  staggerResistance: 0.5
+  attacks:
+  - {fileID: 11400000, guid: 3495f6e968d77f5409c68333dc080eb9, type: 2}
+  deathEffects: []
+  minCurrency: 2
+  maxCurrency: 4
+  healthBarHeight: 2.4

@@ -20,14 +20,17 @@ namespace BrokenDice.Rooms
 
         private RoomReward reward;
         private Action onOpened;
+        private int currencyOverride;
         private bool opened;
         private float age;
         private float openAnim;
         private Vector3 baseScale;
 
-        public void Setup(RoomReward chestReward, Action opened)
+        /// <param name="currencyAmount">0'dan büyükse Kırıntı sandığı bu kadar verir (elit oda sandığı).</param>
+        public void Setup(RoomReward chestReward, Action opened, int currencyAmount = 0)
         {
             reward = chestReward;
+            currencyOverride = currencyAmount;
             onOpened = opened;
             baseScale = transform.localScale;
             transform.localScale = Vector3.zero;
@@ -72,7 +75,7 @@ namespace BrokenDice.Rooms
         private void Open()
         {
             opened = true;
-            RewardGiver.Give(reward, transform.position);
+            RewardGiver.Give(reward, transform.position, currencyOverride);
             onOpened?.Invoke();
         }
     }

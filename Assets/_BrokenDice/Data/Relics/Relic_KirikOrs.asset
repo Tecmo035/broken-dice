@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 481f7f1853c2bd040ab9281d4835b24e, type: 3}
+  m_Name: Relic_KirikOrs
+  m_EditorClassIdentifier: Assembly-CSharp::BrokenDice.Boons.RelicDefinition
+  displayName: "K\u0131r\u0131k \xD6rs"
+  description: "Taban hasar +5, kritikler \xD72,25 vurur."
+  flavor: "K\u0131r\u0131k ama h\xE2l\xE2 d\xF6ver."
+  icon: {fileID: 0}
+  requiredStat: 1
+  requiredValue: 15
+  effects:
+  - type: 6
+    value: 5
+  - type: 1
+    value: 0.25
+  isFacePower: 0
+  price: 350

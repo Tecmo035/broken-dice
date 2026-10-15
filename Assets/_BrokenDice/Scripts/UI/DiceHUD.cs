@@ -16,6 +16,8 @@ namespace BrokenDice.UI
 
         private readonly List<DiceIconView> icons = new List<DiceIconView>();
         private DiceHand hand;
+        private readonly List<int> inHand = new List<int>();
+        private readonly List<int> inAir = new List<int>();
 
         private void Update()
         {
@@ -29,14 +31,23 @@ namespace BrokenDice.UI
             int slots = Mathf.Max(hand.MaxDice, hand.Life + cracked.Count);
             EnsureIcons(slots);
 
-            int inHand = hand.InHandCount;
-            int inAir = hand.InAirCount;
             int index = 0;
 
-            for (int i = 0; i < inHand; i++) icons[index++].Set(DiceIconState.InHand, 0f, hand.Faces);
-            for (int i = 0; i < inAir; i++) icons[index++].Set(DiceIconState.InAir, 0f, hand.Faces);
-            for (int i = 0; i < cracked.Count; i++) icons[index++].Set(DiceIconState.Cracked, cracked[i] != null ? cracked[i].Remaining01 : 0f, hand.Faces);
-            while (index < icons.Count) icons[index++].Set(DiceIconState.Empty, 0f, hand.Faces);
+            // Her zar kendi yüz sayısıyla gösterilir (eldekiler büyükten küçüğe, sonra havadakiler)
+            inHand.Clear();
+            inAir.Clear();
+            foreach (ThrownDie d in hand.Dice)
+            {
+                if (d == null) continue;
+                if (d.State == DieState.InHand) inHand.Add(d.Faces);
+                else inAir.Add(d.Faces);
+            }
+            inHand.Sort((a, b) => b.CompareTo(a));
+
+            foreach (int f in inHand) icons[index++].Set(DiceIconState.InHand, 0f, f);
+            foreach (int f in inAir) icons[index++].Set(DiceIconState.InAir, 0f, f);
+            for (int i = 0; i < cracked.Count; i++) icons[index++].Set(DiceIconState.Cracked, cracked[i] != null ? cracked[i].Remaining01 : 0f, cracked[i] != null ? cracked[i].Faces : 6);
+            while (index < icons.Count) icons[index++].Set(DiceIconState.Empty, 0f, 6);
         }
 
         private void EnsureIcons(int count)

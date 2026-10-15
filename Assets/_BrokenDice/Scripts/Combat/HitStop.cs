@@ -9,13 +9,16 @@ namespace BrokenDice.Combat
     public class HitStop : MonoBehaviour
     {
         private static HitStop instance;
+
+        /// <summary>Şu an donma sürüyor mu?</summary>
+        public static bool IsActive => instance != null && instance.active;
         private float endTime;
         private bool active;
 
         /// <summary>Oyunu verilen süre (gerçek zaman, saniye) boyunca dondurur. Üst üste gelirse uzun olan geçerli.</summary>
         public static void Play(float duration)
         {
-            if (duration <= 0f) return;
+            if (duration <= 0f || BrokenDice.Core.GamePause.IsPaused) return;
 
             if (instance == null)
             {
@@ -38,7 +41,7 @@ namespace BrokenDice.Combat
             if (active && Time.unscaledTime >= endTime)
             {
                 active = false;
-                Time.timeScale = 1f;
+                Time.timeScale = BrokenDice.Core.GamePause.IsPaused ? 0f : SlowMotion.CurrentScale;
             }
         }
 

@@ -25,18 +25,52 @@ namespace BrokenDice.Player
         [SerializeField, Tooltip("Kaçınmanın süresi (saniye). Bu sürede oyuncu hasar almaz.")]
         private float dashDuration = 0.18f;
 
-        [SerializeField, Tooltip("İki kaçınma arasındaki bekleme (saniye).")]
-        private float dashCooldown = 0.8f;
+        [SerializeField, Tooltip("Bir kaçınma hakkının yeniden dolma süresi (saniye).")]
+        private float dashCooldown = 1f;
+
+        [SerializeField, Tooltip("Arka arkaya atılabilecek kaçınma sayısı (haklar tek tek dolar).")]
+        private int dashCharges = 2;
+
+        [SerializeField, Tooltip("İki kaçınma arasındaki en kısa boşluk (dash bittikten sonra).")]
+        private float dashChainGap = 0.04f;
+
+        [SerializeField, Tooltip("Bekleme bitmeden basılan kaçınmanın kaç saniye hatırlanacağı (tampon).")]
+        private float dashBuffer = 0.15f;
+
+        [SerializeField, Tooltip("Dash bittikten sonra atılan zarın hâlâ çarpma zarı sayıldığı süre.")]
+        private float dashThrowWindow = 0.2f;
 
         [Header("Referanslar")]
         [SerializeField, Tooltip("Harekete yön veren kamera. Boş bırakılırsa ana kamera kullanılır.")]
         private Camera viewCamera;
 
+        /// <summary>Yürüme hızı (oyuncuya göre hızlanan düşmanlar bunu kullanır).</summary>
+        public float WalkSpeed => walkSpeed;
+
         /// <summary>Oyuncu şu an kaçınma hamlesinde mi?</summary>
         public bool IsDashing => dashTimer > 0f;
 
+        /// <summary>Dash sırasında ya da hemen sonrasında mı? (Bu anda atılan zar çarpma hasarı verir.)</summary>
+        public bool InDashThrowWindow => dashTimer > -dashThrowWindow && hasDashed;
+
         /// <summary>Kaçınma beklemesinin kalan oranı (1 = yeni kullanıldı, 0 = hazır). Arayüz için.</summary>
-        public float DashCooldown01 => dashCooldown <= 0f ? 0f : Mathf.Clamp01(cooldownTimer / dashCooldown);
+        public float DashCooldown01 => charges > 0 ? 0f : (dashCooldown <= 0f ? 0f : Mathf.Clamp01(cooldownTimer / dashCooldown));
+
+        /// <summary>Dolmakta olan hakkın kalan oranı (1 = yeni boşaldı, 0 = doldu). Hepsi doluysa 0.</summary>
+        public float DashRecharge01
+        {
+            get
+            {
+                if (charges >= DashChargesMax || charges < 0) return 0f;
+                float mult = root != null && root.Modifiers != null ? root.Modifiers.DashCooldownMultiplier : 1f;
+                float total = dashCooldown * mult;
+                return total <= 0f ? 0f : Mathf.Clamp01(cooldownTimer / total);
+            }
+        }
+
+        /// <summary>Kalan kaçınma hakkı.</summary>
+        public int DashChargesLeft => charges;
+        public int DashChargesMax => Mathf.Max(1, dashCharges);
 
         /// <summary>Oyuncunun şu anki yatay hızı.</summary>
         public Vector3 Velocity { get; private set; }
@@ -46,12 +80,28 @@ namespace BrokenDice.Player
 
         private CharacterController controller;
         private PlayerInputReader input;
+        private PlayerRoot root;
         private PlayerAim aim;
 
         private float verticalVelocity;
         private float dashTimer;
         private float cooldownTimer;
         private Vector3 dashDirection;
+        private float dashBufferTimer;
+        private bool hasDashed;
+        private int charges = -1;
+        private float rootTimer;
+
+        /// <summary>Oyuncu kökle tutuluyor mu? (yürüyemez, dash atabilir)</summary>
+        public bool IsRooted => rootTimer > 0f;
+
+        /// <summary>Oyuncuyu verilen süre yerinde tutar (Kök Sarmaşık). Dash kökten kurtarır.</summary>
+        public void Root(float seconds)
+        {
+            if (seconds <= 0f) return;
+            rootTimer = Mathf.Max(rootTimer, seconds);
+            BrokenDice.UI.DamageNumbers.Show(transform.position + Vector3.up * 2.4f, "KÖK!", BrokenDice.UI.UITextKey.Hint, 1f, 30f);
+        }
 
         private void Awake()
         {
@@ -92,22 +142,49 @@ namespace BrokenDice.Player
 
         private void UpdateDash(Vector3 moveDirection, float dt)
         {
-            if (dashTimer > 0f) dashTimer -= dt;
-            if (cooldownTimer > 0f) cooldownTimer -= dt;
+            // dashTimer eksiye iner: dash bittikten sonra geçen süre (çarpma zarı penceresi için)
+            if (dashTimer > -10f) dashTimer -= dt;
+            if (dashBufferTimer > 0f) dashBufferTimer -= dt;
 
-            if (input.DashPressed && dashTimer <= 0f && cooldownTimer <= 0f)
+            // Haklar tek tek dolar; Lütuflar dolma süresini kısaltabilir
+            if (root == null) root = GetComponent<PlayerRoot>();
+            float multiplier = root != null && root.Modifiers != null ? root.Modifiers.DashCooldownMultiplier : 1f;
+            if (charges < 0) charges = DashChargesMax;
+            if (charges < DashChargesMax)
             {
+                cooldownTimer -= dt;
+                if (cooldownTimer <= 0f)
+                {
+                    charges++;
+                    cooldownTimer = charges < DashChargesMax ? dashCooldown * multiplier : 0f;
+                }
+            }
+
+            if (input.Locked) dashBufferTimer = 0f;
+            else if (input.DashPressed) dashBufferTimer = dashBuffer;
+
+            if (dashBufferTimer > 0f && dashTimer <= -dashChainGap && charges > 0)
+            {
+                rootTimer = 0f; // Dash kökten kurtarır
+                dashBufferTimer = 0f;
+                hasDashed = true;
                 // Hareket ediyorsa o yöne, duruyorsa nişan yönüne atıl
                 dashDirection = moveDirection.sqrMagnitude > 0.01f ? moveDirection.normalized : aim.AimDirection;
                 dashTimer = dashDuration;
-                cooldownTimer = dashCooldown + dashDuration;
+                // Haklar doluyken ilk harcanan hak dolmaya başlar
+                if (charges == DashChargesMax) cooldownTimer = dashCooldown * multiplier + dashDuration;
+                charges--;
+                BrokenDice.Core.Haptics.Dash();
                 Dashed?.Invoke();
             }
         }
 
         private void ApplyMovement(Vector3 moveDirection, float dt)
         {
-            Vector3 horizontal = IsDashing ? dashDirection * dashSpeed : moveDirection * walkSpeed;
+            if (rootTimer > 0f) rootTimer -= dt;
+            // Kökle tutulan oyuncu yürüyemez ama dash ile kurtulabilir
+            Vector3 walk = rootTimer > 0f ? Vector3.zero : moveDirection * walkSpeed;
+            Vector3 horizontal = IsDashing ? dashDirection * dashSpeed : walk;
             Velocity = horizontal;
 
             // Yerdeyken küçük bir aşağı hız tut ki rampalarda zemine yapışık kalsın
@@ -130,6 +207,7 @@ namespace BrokenDice.Player
 
             verticalVelocity = 0f;
             dashTimer = 0f;
+            hasDashed = false;
         }
     }
 }

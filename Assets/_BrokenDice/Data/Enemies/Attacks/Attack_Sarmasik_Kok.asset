@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a4aa92f2393f4a14aa120ffcf7d34a4e, type: 3}
+  m_Name: Attack_Sarmasik_Kok
+  m_EditorClassIdentifier: Assembly-CSharp::BrokenDice.Enemies.GroundAreaAttack
+  minRange: 0
+  maxRange: 9
+  requiresLineOfSight: 0
+  windupTime: 0.9
+  recoverTime: 0.8
+  cooldown: 3
+  damage: 1
+  moveFactorDuringWindup: 0
+  swellAmount: 0
+  radius: 2.1
+  centerOnSelf: 0
+  followTargetUntil: 0.35
+  killSelf: 0
+  rootPlayerSeconds: 1
+  impactShake: 0.2

@@ -26,6 +26,14 @@ namespace BrokenDice.UI
 
         // İkonlar
         CurrencyIcon = 40,
+
+        // Lütuf ekranı ve yuvaları
+        BoonCard = 50,
+        BoonCardLocked = 51,
+        CardHighlight = 52,
+        BoonIconFallback = 53,
+        BoonSlot = 54,
+        ScreenDim = 55,
     }
 
     /// <summary>Temadaki yazı stilleri. Her UI yazısı bu anahtarlardan birini kullanır.</summary>
@@ -44,5 +52,14 @@ namespace BrokenDice.UI
         Body = 31,
         Hint = 32,
         EliteLabel = 33,
+
+        // Lütuf ekranı
+        BoonTitle = 40,
+        BoonBody = 41,
+        BoonRequirement = 42,
+        BoonFlavor = 43,
+        ScreenTitle = 44,
+        Prompt = 45,
+        SlotLetter = 46,
     }
 }

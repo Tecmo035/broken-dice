@@ -32,9 +32,12 @@ namespace BrokenDice.EditorTools
         private const string DungeonDir = Root + "/Data/Dungeons";
 
         private const float WallHeight = 3f;
-        private const float GapWidth = 3.2f;
+        private const int RandomRoomCount = 8;
+        private const float GapWidth = 4f; // Çift sayı: kapı kenarları ızgara çizgisine denk gelir
+        /// <summary>Bütün odaların büyüklük çarpanı (saldırı alanları büyüdüğü için odalar da büyüdü).</summary>
+        private const float RoomScale = 1.3f;
 
-        private struct Mats { public Material floor, wall, cover, door, sign; }
+        private struct Mats { public Material floor, wall, cover, door, sign, trapPlate, spike, barrel; }
 
         [MenuItem("Broken Dice/Geliştirici/Test Zindanı Oluştur", priority = 1)]
         public static void BuildTestDungeon()
@@ -56,12 +59,16 @@ namespace BrokenDice.EditorTools
                 cover = core.cover,
                 door = DevArenaBuilder.GetOrCreateMaterial("GB_Kapi", new Color(0.36f, 0.26f, 0.18f)),
                 sign = DevArenaBuilder.GetOrCreateMaterial("GB_Isaret", Color.white, Color.white),
+                trapPlate = DevArenaBuilder.GetOrCreateMaterial("GB_TuzakPlaka", new Color(0.3f, 0.28f, 0.27f)),
+                spike = DevArenaBuilder.GetOrCreateMaterial("GB_Diken", new Color(0.78f, 0.76f, 0.72f)),
+                barrel = DevArenaBuilder.GetOrCreateMaterial("GB_Fici", new Color(0.62f, 0.2f, 0.12f)),
             };
 
             BuildRoomAssets();
 
             // Oda karşılaşmaları (sadece yoksa oluşturulur; denge ayarların korunur)
             GameObject guard = core.enemies[0], prisoner = core.enemies[1], corpse = core.enemies[2];
+            GameObject shielded = core.enemies[3], rat = core.enemies[4];
             EliteAffix[] pool = testEncounter.elitePool;
 
             EncounterDefinition encA = Encounter("Encounter_Mahzen_A", pool,
@@ -73,15 +80,24 @@ namespace BrokenDice.EditorTools
             EncounterDefinition encC = Encounter("Encounter_Mahzen_C", pool,
                 Wave(0.15f, 1, E(corpse, 2), E(guard, 2)),
                 Wave(0.25f, 0, E(prisoner, 2), E(guard, 2)));
+            // Yeni düşmanlarla karşılaşmalar: fare sürüsü + kalkanlı, kalkanlı + atıcı
+            EncounterDefinition encD = Encounter("Encounter_Mahzen_D_FareSurusu", pool,
+                Wave(0.1f, 2, E(rat, 5), E(guard, 1)),
+                Wave(0.2f, 0, E(rat, 4), E(shielded, 1)));
+            EncounterDefinition encE = Encounter("Encounter_Mahzen_E_Kalkan", pool,
+                Wave(0.15f, 1, E(shielded, 2), E(prisoner, 1)),
+                Wave(0.25f, 0, E(shielded, 1), E(prisoner, 1), E(rat, 3)));
+            EncounterDefinition encF = Encounter("Encounter_Mahzen_F_Karisik", pool,
+                Wave(0.15f, 2, E(guard, 2), E(rat, 3)),
+                Wave(0.25f, 0, E(shielded, 1), E(prisoner, 1), E(corpse, 1)));
             EncounterDefinition encElite = Encounter("Encounter_Mahzen_Elit", pool,
                 Wave(0.5f, 1, E(guard, 3), E(prisoner, 1)),
                 Wave(0.5f, 1, E(corpse, 2), E(prisoner, 2)),
                 Wave(0.7f, 0, E(guard, 3), E(prisoner, 2)));
-            // GEÇİCİ: Asıl boss (Zindan Bekçisi) Aşama 10'da gelecek; şimdilik arena güçlü elit dalgalarla doludur
-            EncounterDefinition encBoss = Encounter("Encounter_Mahzen_Boss_YerTutucu", pool,
-                Wave(1f, 1, E(guard, 2)),
-                Wave(0.6f, 1, E(corpse, 2), E(prisoner, 2)),
-                Wave(1f, 0, E(guard, 1), E(prisoner, 2)));
+            // Boss arenası: Zindan Bekçisi (çağırdığı gardiyanlar dahil herkes ölünce oda temizlenir)
+            GameObject warden = EnemyBuilder.BuildWarden(guard, core.accent);
+            EncounterDefinition encBoss = Encounter("Encounter_Mahzen_Boss", pool,
+                Wave(0f, 0, E(warden, 1)));
             AssetDatabase.SaveAssets();
 
             // Oda prefabları
@@ -133,8 +149,20 @@ namespace BrokenDice.EditorTools
                     Box("Pillar_R", g, new Vector3(7f, WallHeight / 2f, 1f), p, m.cover);
                 });
 
+            // Rastgele oda havuzu: elle tasarlanan odalar gelene kadar her seferinde farklı yerleşimli odalar
+            // Rastgele odalar yeni düşmanları içeren karşılaşmaları kullanır (elle yapılmış A/B/C odaları eski düşmanlarla kalır)
+            EncounterDefinition[] encounters = { encD, encE, encF };
+            List<Room> roomPool = new List<Room> { roomA, roomB, roomC };
+            for (int i = 0; i < RandomRoomCount; i++)
+            {
+                roomPool.Add(BuildRandomRoom($"Room_Mahzen_R{i + 1:00}", 1000 + i * 7919, encounters[i % encounters.Length], m));
+            }
+
             // Diyar ve zindan verileri
-            BuildMahzenData(new[] { roomA, roomB, roomC }, roomElite, roomBoss);
+            BuildMahzenData(roomPool.ToArray(), roomElite, roomBoss);
+
+            // İkinci dünya: Çürük Orman (odaları, düşmanları, Çürük Cadı ve Çürüme gücü)
+            BuildForest(core, pool, m);
 
             // Sahne
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
@@ -147,13 +175,15 @@ namespace BrokenDice.EditorTools
             DungeonRun run = runObject.AddComponent<DungeonRun>();
             SerializedObject so = new SerializedObject(run);
             // Yeni sahne açılınca bellekteki referanslar boşalabildiği için dosyadan yüklenir
-            so.FindProperty("defaultDungeon").objectReferenceValue = AssetDatabase.LoadAssetAtPath<DungeonDefinition>(DungeonDir + "/Dungeon_Mahzen_1.asset");
+            // Zindanlar sonsuz üreticiden gelir: 1 = Dünya 1'in ilk zindanı (5 = ilk boss, 6 = Dünya 2)
+            so.FindProperty("testDungeonNumber").intValue = 1;
+            so.FindProperty("defaultDungeon").objectReferenceValue = null;
             so.ApplyModifiedPropertiesWithoutUndo();
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             DevArenaBuilder.AddSceneToBuildSettings(ScenePath);
             Selection.activeGameObject = runObject;
-            Debug.Log("[Broken Dice] Test zindanı kuruldu: " + ScenePath + "  |  Mahzen 1 (5-9 oda). Zindanı değiştirmek için DungeonRun > Default Dungeon");
+            Debug.Log("[Broken Dice] Test zindanı kuruldu: " + ScenePath + "  |  Mahzen 1 (5-9 oda). Zindanı değiştirmek için DungeonRun > Test Dungeon Number");
         }
 
         private static Room Reload(Room current, string name)
@@ -165,10 +195,45 @@ namespace BrokenDice.EditorTools
 
         // ------------------------------------------------------------------ Oda
 
+        /// <summary>Ölçüyü en yakın çift tam sayıya yuvarlar (oda ortası bir ızgara çizgisine denk gelir).</summary>
+        private static float EvenCells(float value) => Mathf.Max(2f, Mathf.Round(value / 2f) * 2f);
+
+        /// <summary>Verilen genişlikteki bir nesnenin merkezini, kenarları ızgara çizgilerine oturacak şekilde ayarlar.</summary>
+        private static float SnapCenter(float center, float size)
+        {
+            float cells = Mathf.Max(1f, Mathf.Round(size));
+            float minEdge = Mathf.Round(center - cells / 2f);
+            return minEdge + cells / 2f;
+        }
+
+        /// <summary>Nesnenin zeminde kapladığı kare sayısı (x, z). Tuzaklar kendi boyutlarına göre.</summary>
+        private static Vector2 Footprint(Transform t)
+        {
+            if (t.GetComponent<BrokenDice.Rooms.SpikeTrap>() != null) return new Vector2(3f, 3f);
+            if (t.GetComponent<BrokenDice.Rooms.ExplosiveBarrel>() != null) return new Vector2(1f, 1f);
+            Vector3 sc = t.localScale;
+            return new Vector2(Mathf.Abs(sc.x), Mathf.Abs(sc.z));
+        }
+
         private static Room BuildRoom(string name, RoomKind kind, float width, float depth, float[] exitXs, EncounterDefinition encounter,
             Mats m, Vector3 chestPosition, Vector3[] spawnPoints, System.Action<Transform> buildObstacles)
         {
             GameObject root = new GameObject(name);
+
+            // Oda ölçeği: bütün odalar (elle tanımlanan ve rastgele) bu oranla büyür; engellerin, doğma noktalarının,
+            // sandığın ve kapıların yerleri de aynı oranla açılır (engellerin boyu değişmez, aralarındaki boşluk büyür)
+            // Izgara: 1 birim = 1 kare = karakterin kapladığı alan. Oda ölçüleri çift sayıya, noktalar karelere oturtulur
+            float s = RoomScale;
+            width = EvenCells(width * s);
+            depth = EvenCells(depth * s);
+            chestPosition = new Vector3(Mathf.Round(chestPosition.x * s), chestPosition.y, Mathf.Round(chestPosition.z * s));
+            float[] scaledExits = new float[exitXs.Length];
+            for (int i = 0; i < exitXs.Length; i++) scaledExits[i] = Mathf.Round(exitXs[i] * s);
+            exitXs = scaledExits;
+            Vector3[] scaledSpawns = new Vector3[spawnPoints.Length];
+            for (int i = 0; i < spawnPoints.Length; i++) scaledSpawns[i] = new Vector3(Mathf.Round(spawnPoints[i].x * s) + 0.5f, spawnPoints[i].y, Mathf.Round(spawnPoints[i].z * s) + 0.5f);
+            spawnPoints = scaledSpawns;
+
             float halfW = width / 2f, halfD = depth / 2f, wallY = WallHeight / 2f;
 
             // Geometri
@@ -179,13 +244,27 @@ namespace BrokenDice.EditorTools
             Box("Wall_East", geo, new Vector3(halfW + 0.5f, wallY, 0f), new Vector3(1f, WallHeight, depth), m.wall);
             Box("Wall_West", geo, new Vector3(-halfW - 0.5f, wallY, 0f), new Vector3(1f, WallHeight, depth), m.wall);
             BuildNorthWall(geo, halfW, halfD, exitXs, m.wall);
+            int fixedParts = geo.childCount;
             buildObstacles(geo);
-            foreach (Transform child in geo) GameObjectUtility.SetStaticEditorFlags(child.gameObject, StaticEditorFlags.BatchingStatic);
+            // Engellerin (ve tuzakların) yerleri oda ölçeğiyle açılır ve kenarları ızgara çizgilerine oturtulur
+            for (int i = fixedParts; i < geo.childCount; i++)
+            {
+                Transform t = geo.GetChild(i);
+                Vector3 p = t.localPosition;
+                Vector2 footprint = Footprint(t);
+                t.localPosition = new Vector3(SnapCenter(p.x * s, footprint.x), p.y, SnapCenter(p.z * s, footprint.y));
+            }
+            foreach (Transform child in geo)
+            {
+                // Tuzaklar hareket eder/yok olur: statik işaretlenmez
+                if (child.GetComponent<BrokenDice.Rooms.SpikeTrap>() != null || child.GetComponent<BrokenDice.Rooms.ExplosiveBarrel>() != null) continue;
+                GameObjectUtility.SetStaticEditorFlags(child.gameObject, StaticEditorFlags.BatchingStatic);
+            }
 
             // Giriş ve sandık noktası
             Transform entry = new GameObject("EntryPoint").transform;
             entry.SetParent(root.transform, false);
-            entry.localPosition = new Vector3(0f, 0.05f, -halfD + 2f);
+            entry.localPosition = new Vector3(0.5f, 0.05f, -halfD + 2.5f); // Bir karenin tam ortası: karakter 1x1 kareye oturur
 
             Transform chest = new GameObject("ChestPoint").transform;
             chest.SetParent(root.transform, false);
@@ -313,7 +392,14 @@ namespace BrokenDice.EditorTools
             }
 
             // Oda listeleri boşsa ya da kaybolmuşsa doldurulur
-            if (realm.normalRooms == null || realm.normalRooms.Length == 0 || System.Array.Exists(realm.normalRooms, r => r == null)) realm.normalRooms = normalRooms;
+            // Oda havuzu: elle eklenenler korunur, üretilen odalar eksikse eklenir
+            List<Room> poolList = new List<Room>();
+            if (realm.normalRooms != null) foreach (Room r in realm.normalRooms) if (r != null && !poolList.Contains(r)) poolList.Add(r);
+            foreach (Room r in normalRooms) if (r != null && !poolList.Contains(r)) poolList.Add(r);
+            realm.normalRooms = poolList.ToArray();
+
+            // Temanın kalıcı gücü (Zindan Bekçisi'nin yüzü: Zincir)
+            if (realm.facePower == null) realm.facePower = BuildFacePower();
             if (realm.eliteRooms == null || realm.eliteRooms.Length == 0 || System.Array.Exists(realm.eliteRooms, r => r == null)) realm.eliteRooms = new[] { eliteRoom };
             if (realm.bossArena == null) realm.bossArena = bossArena;
 
@@ -344,8 +430,342 @@ namespace BrokenDice.EditorTools
 
             if (realm.dungeons == null || realm.dungeons.Length == 0) realm.dungeons = dungeons;
             EditorUtility.SetDirty(realm);
+
+            // Sonsuz dünya kataloğu: şimdilik tek tema (Mahzen); Orman ve Katedral hazır olunca listeye eklenecek
+            EnsureFolder(Root + "/Resources/Dungeons");
+            string catalogPath = Root + "/Resources/Dungeons/WorldCatalog.asset";
+            WorldCatalog catalog = AssetDatabase.LoadAssetAtPath<WorldCatalog>(catalogPath);
+            if (catalog == null)
+            {
+                catalog = ScriptableObject.CreateInstance<WorldCatalog>();
+                AssetDatabase.CreateAsset(catalog, catalogPath);
+            }
+            if (catalog.themes == null || catalog.themes.Length == 0 || System.Array.Exists(catalog.themes, t => t == null))
+            {
+                catalog.themes = new[] { realm };
+            }
+            // Eski 5 bölümlü katalog 9 bölüme güncellenir
+            if (catalog.dungeonsPerWorld == 5)
+            {
+                catalog.dungeonsPerWorld = 9;
+                catalog.healthPerDungeon = 0.1f;
+                catalog.countPerDungeon = 0.06f;
+                catalog.elitePerDungeon = 0.03f;
+                catalog.speedPerDungeon = 0.02f;
+                catalog.rewardPerDungeon = 8;
+            }
+            EditorUtility.SetDirty(catalog);
             AssetDatabase.SaveAssets();
         }
+
+        // ------------------------------------------------------------------ Çürük Orman
+
+        /// <summary>
+        /// Çürük Orman temasını kurar: 4 düşman (+ küçük balçık), Çürük Cadı, 8 rastgele oda, elit oda, boss arenası,
+        /// Çürüme Yüz Gücü ve tema verisi. Dünya kataloğuna 2. tema olarak eklenir (2. dünya = Orman).
+        /// </summary>
+        private static void BuildForest(DevArenaBuilder.CoreAssets core, EliteAffix[] pool, Mats mahzen)
+        {
+            GameObject[] forest = EnemyBuilder.BuildForest(core.accent, out EnemyProjectile spore);
+            GameObject mushroom = forest[0], bird = forest[1], slime = forest[2], vine = forest[4];
+            GameObject witch = EnemyBuilder.BuildWitch(slime, spore, core.accent);
+
+            Mats m = mahzen;
+            m.floor = DevArenaBuilder.GetOrCreateMaterial("GB_Orman_Zemin", new Color(0.33f, 0.36f, 0.25f));
+            m.wall = DevArenaBuilder.GetOrCreateMaterial("GB_Orman_Duvar", new Color(0.22f, 0.27f, 0.18f));
+            m.cover = DevArenaBuilder.GetOrCreateMaterial("GB_Orman_Agac", new Color(0.3f, 0.24f, 0.18f));
+
+            EncounterDefinition encA = Encounter("Encounter_Orman_A", pool,
+                Wave(0.15f, 1, E(slime, 2), E(mushroom, 1)),
+                Wave(0.2f, 0, E(bird, 2), E(vine, 1)));
+            EncounterDefinition encB = Encounter("Encounter_Orman_B", pool,
+                Wave(0.15f, 1, E(bird, 2), E(slime, 1)),
+                Wave(0.25f, 0, E(mushroom, 2), E(slime, 2)));
+            EncounterDefinition encC = Encounter("Encounter_Orman_C", pool,
+                Wave(0.15f, 1, E(vine, 2), E(slime, 2)),
+                Wave(0.25f, 0, E(bird, 2), E(mushroom, 1), E(slime, 1)));
+            EncounterDefinition encElite = Encounter("Encounter_Orman_Elit", pool,
+                Wave(0.5f, 1, E(slime, 3), E(bird, 1)),
+                Wave(0.5f, 1, E(mushroom, 2), E(vine, 2)),
+                Wave(0.7f, 0, E(bird, 2), E(slime, 2), E(mushroom, 1)));
+            EncounterDefinition encBoss = Encounter("Encounter_Orman_Boss", pool,
+                Wave(0f, 0, E(witch, 1)));
+            AssetDatabase.SaveAssets();
+
+            EncounterDefinition[] encounters = { encA, encB, encC };
+            List<Room> rooms = new List<Room>();
+            for (int i = 0; i < RandomRoomCount; i++)
+            {
+                rooms.Add(BuildRandomRoom($"Room_Orman_R{i + 1:00}", 5000 + i * 7919, encounters[i % encounters.Length], m));
+            }
+
+            Room elite = BuildRoom("Room_Orman_Elit", RoomKind.Elite, 30f, 24f, new[] { 0f }, encElite, m, Vector3.zero,
+                new[] { V(-12, 9), V(12, 9), V(-12, 0), V(12, 0), V(0, 9), V(-6, 9), V(6, 9), V(-12, -6), V(12, -6) },
+                g =>
+                {
+                    Vector3 tree = new Vector3(1.6f, WallHeight, 1.6f);
+                    Box("Tree_1", g, new Vector3(-7f, WallHeight / 2f, 4f), tree, m.cover);
+                    Box("Tree_2", g, new Vector3(7f, WallHeight / 2f, 4f), tree, m.cover);
+                    Box("Tree_3", g, new Vector3(0f, WallHeight / 2f, -3f), tree, m.cover);
+                    Box("Log_L", g, new Vector3(-9f, 0.5f, -4f), new Vector3(1f, 1f, 4f), m.cover);
+                    Box("Log_R", g, new Vector3(9f, 0.5f, -4f), new Vector3(1f, 1f, 4f), m.cover);
+                });
+
+            Room arena = BuildRoom("Room_Orman_BossArena", RoomKind.Boss, 32f, 28f, new[] { 0f }, encBoss, m, new Vector3(0f, 0f, 2f),
+                new[] { V(0, 10), V(-8, 10), V(8, 10), V(-12, 4), V(12, 4) },
+                g =>
+                {
+                    // Cadı ışınlandığı için arena açık; birkaç ağaç siper olur
+                    Vector3 tree = new Vector3(1.6f, WallHeight, 1.6f);
+                    Box("Tree_1", g, new Vector3(-9f, WallHeight / 2f, 6f), tree, m.cover);
+                    Box("Tree_2", g, new Vector3(9f, WallHeight / 2f, 6f), tree, m.cover);
+                    Box("Tree_3", g, new Vector3(-6f, WallHeight / 2f, -5f), tree, m.cover);
+                    Box("Tree_4", g, new Vector3(6f, WallHeight / 2f, -5f), tree, m.cover);
+                });
+
+            // Tema verisi
+            string realmPath = RealmDir + "/Realm_CurukOrman.asset";
+            RealmDefinition realm = AssetDatabase.LoadAssetAtPath<RealmDefinition>(realmPath);
+            if (realm == null)
+            {
+                realm = ScriptableObject.CreateInstance<RealmDefinition>();
+                realm.displayName = "Çürük Orman";
+                realm.realmIndex = 2;
+                realm.themeColor = new Color(0.5f, 0.35f, 0.6f);
+                realm.minRooms = 7;
+                realm.maxRooms = 11;
+                AssetDatabase.CreateAsset(realm, realmPath);
+            }
+            List<Room> poolList = new List<Room>();
+            if (realm.normalRooms != null) foreach (Room r in realm.normalRooms) if (r != null && !poolList.Contains(r)) poolList.Add(r);
+            foreach (Room r in rooms) if (r != null && !poolList.Contains(r)) poolList.Add(r);
+            realm.normalRooms = poolList.ToArray();
+            if (realm.eliteRooms == null || realm.eliteRooms.Length == 0 || System.Array.Exists(realm.eliteRooms, r => r == null)) realm.eliteRooms = new[] { elite };
+            if (realm.bossArena == null) realm.bossArena = arena;
+            if (realm.facePower == null) realm.facePower = BuildRotPower();
+            EditorUtility.SetDirty(realm);
+
+            // Dünya kataloğu: Mahzen'den sonra Orman (2. dünya)
+            WorldCatalog catalog = AssetDatabase.LoadAssetAtPath<WorldCatalog>(Root + "/Resources/Dungeons/WorldCatalog.asset");
+            if (catalog != null && (catalog.themes == null || !System.Array.Exists(catalog.themes, t => t == realm)))
+            {
+                List<RealmDefinition> themes = new List<RealmDefinition>();
+                if (catalog.themes != null) foreach (RealmDefinition t in catalog.themes) if (t != null) themes.Add(t);
+                themes.Add(realm);
+                catalog.themes = themes.ToArray();
+                EditorUtility.SetDirty(catalog);
+            }
+            AssetDatabase.SaveAssets();
+        }
+
+        private static BrokenDice.Boons.BoonDefinition BuildRotPower()
+        {
+            string path = Root + "/Data/Boons/FacePower_Curume.asset";
+            BrokenDice.Boons.BoonDefinition power = AssetDatabase.LoadAssetAtPath<BrokenDice.Boons.BoonDefinition>(path);
+            if (power != null) return power;
+
+            power = ScriptableObject.CreateInstance<BrokenDice.Boons.BoonDefinition>();
+            power.displayName = "Çürüme";
+            power.description = "Zarın değdiği yerde 3 sn çürüme alanı kalır; içindeki düşmanlar saniyede 4 zehir hasarı alır.";
+            power.flavor = "Cadının ormanı artık seninle yürüyor.";
+            power.isFacePower = true;
+            power.effects = new[] { new BrokenDice.Boons.BoonEffect { type = BrokenDice.Boons.BoonEffectType.RotPool, value = 4f } };
+            AssetDatabase.CreateAsset(power, path);
+            return power;
+        }
+
+        private static BrokenDice.Boons.BoonDefinition BuildFacePower()
+        {
+            EnsureFolder(Root + "/Data/Boons");
+            string path = Root + "/Data/Boons/FacePower_Zincir.asset";
+            BrokenDice.Boons.BoonDefinition power = AssetDatabase.LoadAssetAtPath<BrokenDice.Boons.BoonDefinition>(path);
+            if (power != null) return power;
+
+            power = ScriptableObject.CreateInstance<BrokenDice.Boons.BoonDefinition>();
+            power.displayName = "Zincir";
+            power.description = "Zarın vurduğu düşman 0,5 sn yerinde kalır.";
+            power.flavor = "Bekçinin nöbeti artık senin.";
+            power.isFacePower = true;
+            power.effects = new[] { new BrokenDice.Boons.BoonEffect { type = BrokenDice.Boons.BoonEffectType.RootOnHit, value = 0.5f } };
+            AssetDatabase.CreateAsset(power, path);
+            return power;
+        }
+
+        // ------------------------------------------------------------------ Rastgele oda
+
+        /// <summary>
+        /// Rastgele yerleşimli gri kutu oda üretir (aynı tohum = aynı oda). Elle tasarlanan odalar havuza eklendikçe
+        /// bunlar silinebilir ya da havuzdan çıkarılabilir.
+        /// Kurallar: giriş, çıkışlar ve sandık noktası boş kalır; engeller birbirine yapışmaz (düşmanlar dolaşabilsin);
+        /// yarı ihtimalle yerleşim sağ-sol simetrik olur.
+        /// </summary>
+        private static Room BuildRandomRoom(string name, int seed, EncounterDefinition encounter, Mats m)
+        {
+            System.Random rng = new System.Random(seed);
+            float width = 22f + 2f * rng.Next(0, 5);   // 22-30
+            float depth = 18f + 2f * rng.Next(0, 5);   // 18-26
+            float halfW = width / 2f, halfD = depth / 2f;
+            float exitX = Mathf.Round(halfW * 0.45f);
+            bool mirror = rng.NextDouble() < 0.5;
+
+            Vector3 entry = new Vector3(0f, 0f, -halfD + 2f);
+            Vector3 chest = Vector3.zero;
+            Vector3[] exits = { new Vector3(-exitX, 0f, halfD), new Vector3(exitX, 0f, halfD) };
+
+            List<Bounds> placed = new List<Bounds>();
+            List<System.Action<Transform>> builders = new List<System.Action<Transform>>();
+            int target = rng.Next(4, 9);
+
+            for (int attempt = 0; attempt < 80 && placed.Count < target; attempt++)
+            {
+                // Engel türü: sütun, alçak siper ya da büyük blok
+                double roll = rng.NextDouble();
+                Vector3 size;
+                float height;
+                if (roll < 0.55) { size = new Vector3(2f, 0f, 2f); height = WallHeight; }
+                else if (roll < 0.85) { size = rng.NextDouble() < 0.5 ? new Vector3(4f, 0f, 1f) : new Vector3(1f, 0f, 4f); height = 1f; }
+                else { float b = 3f + rng.Next(0, 2); size = new Vector3(b, 0f, b); height = WallHeight; }
+
+                float x = Mathf.Round(Lerp(rng, -halfW + 3f, halfW - 3f));
+                float z = Mathf.Round(Lerp(rng, -halfD + 5f, halfD - 3f));
+                if (mirror && Mathf.Abs(x) < size.x) continue; // Simetride ortadaki engel ikiye bölünmesin
+
+                if (!Fits(new Vector3(x, 0f, z), size, placed, entry, chest, exits)) continue;
+                if (mirror && !Fits(new Vector3(-x, 0f, z), size, placed, entry, chest, exits)) continue;
+
+                AddObstacle(x, z, size, height, placed, builders, m);
+                if (mirror) AddObstacle(-x, z, size, height, placed, builders, m);
+            }
+
+            // Tuzaklar: 0-2 diken plakası ve 1-3 patlayan fıçı (engellerle aynı boşluk kuralı)
+            int spikeTarget = rng.Next(0, 3);
+            int barrelTarget = rng.Next(1, 4);
+            int spikeCount = 0, barrelCount = 0;
+            for (int attempt = 0; attempt < 120 && (spikeCount < spikeTarget || barrelCount < barrelTarget); attempt++)
+            {
+                bool spike = spikeCount < spikeTarget && (barrelCount >= barrelTarget || rng.NextDouble() < 0.5);
+                Vector3 size = spike ? new Vector3(3f, 0f, 3f) : new Vector3(1f, 0f, 1f); // diken plakası 1,5 kat ölçekli (3x3)
+                float x = Mathf.Round(Lerp(rng, -halfW + 3f, halfW - 3f));
+                float z = Mathf.Round(Lerp(rng, -halfD + 5f, halfD - 3f));
+                Vector3 pos = new Vector3(x, 0f, z);
+                if (!Fits(pos, size, placed, entry, chest, exits)) continue;
+
+                placed.Add(new Bounds(new Vector3(x, 0.5f, z), new Vector3(size.x, 1f, size.z)));
+                float offset = (float)rng.NextDouble() * 2f;
+                if (spike) { builders.Add(g => BuildSpikeTrap(g, pos, offset, m)); spikeCount++; }
+                else { builders.Add(g => BuildBarrel(g, pos, m)); barrelCount++; }
+            }
+
+            // Doğma noktaları: odanın üst kısmında, engellerden ve girişten uzak boş yerler
+            List<Vector3> spawns = new List<Vector3>();
+            for (int attempt = 0; attempt < 200 && spawns.Count < 8; attempt++)
+            {
+                Vector3 p = new Vector3(Mathf.Round(Lerp(rng, -halfW + 2f, halfW - 2f)), 0f, Mathf.Round(Lerp(rng, -halfD * 0.2f, halfD - 2f)));
+                if (Vector3.Distance(p, entry) < 7f) continue;
+                bool blocked = false;
+                foreach (Bounds b in placed)
+                {
+                    Bounds e = b;
+                    e.Expand(new Vector3(1.5f, 0f, 1.5f));
+                    if (e.Contains(new Vector3(p.x, b.center.y, p.z))) { blocked = true; break; }
+                }
+                foreach (Vector3 s in spawns) if (Vector3.Distance(s, p) < 3f) { blocked = true; break; }
+                if (!blocked) spawns.Add(p);
+            }
+
+            return BuildRoom(name, RoomKind.Normal, width, depth, new[] { -exitX, exitX }, encounter, m, chest, spawns.ToArray(),
+                g => { foreach (System.Action<Transform> build in builders) build(g); });
+        }
+
+        // ------------------------------------------------------------------ Tuzaklar
+
+        /// <summary>Diken tuzağı: yerde 2x2 plaka; dikenler aralıklarla uyarıdan sonra çıkar.</summary>
+        private static void BuildSpikeTrap(Transform parent, Vector3 position, float offset, Mats m)
+        {
+            GameObject root = new GameObject("SpikeTrap");
+            root.transform.SetParent(parent, false);
+            root.transform.localPosition = position;
+
+            GameObject plate = Box("Plate", root.transform, new Vector3(0f, 0.03f, 0f), new Vector3(2f, 0.06f, 2f), m.trapPlate);
+            Object.DestroyImmediate(plate.GetComponent<Collider>()); // Zemin zaten yürünebilir; plaka NavMesh'i bozmasın
+
+            Transform spikes = new GameObject("Spikes").transform;
+            spikes.SetParent(root.transform, false);
+            for (int ix = -1; ix <= 1; ix++)
+            {
+                for (int iz = -1; iz <= 1; iz++)
+                {
+                    GameObject s = Primitive(PrimitiveType.Cube, $"Spike_{ix}_{iz}", spikes, new Vector3(ix * 0.6f, 0.35f, iz * 0.6f), new Vector3(0.14f, 0.7f, 0.14f), m.spike);
+                    s.transform.localRotation = Quaternion.Euler(0f, 45f, 0f);
+                }
+            }
+
+            BrokenDice.Rooms.SpikeTrap trap = root.AddComponent<BrokenDice.Rooms.SpikeTrap>();
+            SerializedObject so = new SerializedObject(trap);
+            so.FindProperty("plate").objectReferenceValue = plate.GetComponent<Renderer>();
+            so.FindProperty("spikes").objectReferenceValue = spikes;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>Patlayan fıçı: zarla vurulunca fitili yanar ve patlar. NavMesh'e delik açmaz, düşmanlar etrafından dolaşır.</summary>
+        private static void BuildBarrel(Transform parent, Vector3 position, Mats m)
+        {
+            GameObject root = new GameObject("ExplosiveBarrel");
+            root.transform.SetParent(parent, false);
+            root.transform.localPosition = position;
+
+            CapsuleCollider col = root.AddComponent<CapsuleCollider>();
+            col.center = new Vector3(0f, 0.6f, 0f);
+            col.height = 1.2f;
+            col.radius = 0.45f;
+
+            GameObject body = Primitive(PrimitiveType.Cylinder, "Body", root.transform, new Vector3(0f, 0.6f, 0f), new Vector3(0.85f, 0.6f, 0.85f), m.barrel);
+            Primitive(PrimitiveType.Cylinder, "Band", root.transform, new Vector3(0f, 0.85f, 0f), new Vector3(0.9f, 0.05f, 0.9f), m.cover);
+
+            // Pişirilen NavMesh'e katılmaz; onun yerine çalışırken delik açar (patlayınca delik kalkar)
+            NavMeshModifier modifier = root.AddComponent<NavMeshModifier>();
+            modifier.ignoreFromBuild = true;
+            NavMeshObstacle obstacle = root.AddComponent<NavMeshObstacle>();
+            obstacle.shape = NavMeshObstacleShape.Capsule;
+            obstacle.center = col.center;
+            obstacle.height = col.height;
+            obstacle.radius = col.radius;
+            obstacle.carving = true;
+
+            BrokenDice.Rooms.ExplosiveBarrel barrel = root.AddComponent<BrokenDice.Rooms.ExplosiveBarrel>();
+            SerializedObject so = new SerializedObject(barrel);
+            so.FindProperty("body").objectReferenceValue = body.GetComponent<Renderer>();
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void AddObstacle(float x, float z, Vector3 size, float height, List<Bounds> placed, List<System.Action<Transform>> builders, Mats m)
+        {
+            Vector3 center = new Vector3(x, height / 2f, z);
+            Vector3 scale = new Vector3(size.x, height, size.z);
+            placed.Add(new Bounds(center, scale));
+            int index = placed.Count;
+            builders.Add(g => Box("Obstacle_" + index, g, center, scale, m.cover));
+        }
+
+        /// <summary>Engel giriş, sandık ve çıkışlardan uzak mı ve diğer engellere yapışmıyor mu?</summary>
+        private static bool Fits(Vector3 pos, Vector3 size, List<Bounds> placed, Vector3 entry, Vector3 chest, Vector3[] exits)
+        {
+            float reach = Mathf.Max(size.x, size.z) * 0.5f;
+            if (Vector3.Distance(pos, entry) < 4f + reach) return false;
+            if (Vector3.Distance(pos, chest) < 2.5f + reach) return false;
+            foreach (Vector3 e in exits) if (Vector3.Distance(pos, e) < 4f + reach) return false;
+
+            // Engeller arasında en az 2 birim geçit kalır
+            Bounds candidate = new Bounds(new Vector3(pos.x, 0f, pos.z), new Vector3(size.x + 2f, 10f, size.z + 2f));
+            foreach (Bounds b in placed)
+            {
+                Bounds flat = new Bounds(new Vector3(b.center.x, 0f, b.center.z), new Vector3(b.size.x, 10f, b.size.z));
+                if (candidate.Intersects(flat)) return false;
+            }
+            return true;
+        }
+
+        private static float Lerp(System.Random rng, float a, float b) => a + (float)rng.NextDouble() * (b - a);
 
         private static DungeonDefinition LoadOrCreateDungeon(string file, System.Action<DungeonDefinition> setup)
         {

@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 907d8fe48b01aff4aaa2c0c3e22957c8, type: 3}
+  m_Name: Realm_CurukOrman
+  m_EditorClassIdentifier: Assembly-CSharp::BrokenDice.Dungeons.RealmDefinition
+  displayName: "\xC7\xFCr\xFCk Orman"
+  realmIndex: 2
+  themeColor: {r: 0.5, g: 0.35, b: 0.6, a: 1}
+  minRooms: 7
+  maxRooms: 11
+  normalRooms:
+  - {fileID: 8215063167846313391, guid: 1476496772e8c8e45962feb6fb51ca1e, type: 3}
+  - {fileID: 2712863447869925444, guid: 197908038ab5ba44f81d8b47c4da0b94, type: 3}
+  - {fileID: 7247509581193067023, guid: 76409764a0acc6f42aa20247e4ae71cc, type: 3}
+  - {fileID: 4537480139894441567, guid: bead6eddd4d55184a860e838cfeec892, type: 3}
+  - {fileID: 730214707874170314, guid: 52f82dce70e091b4caf390a06cc66a41, type: 3}
+  - {fileID: 2785047986298481206, guid: 2f3ffb891f5fba9489a325786c75f312, type: 3}
+  - {fileID: 2425672719998005764, guid: c50f7d6a3c17a2c46990288e1b8dd50f, type: 3}
+  - {fileID: 6255373313239479491, guid: 4bf74cf3fd29bb843a111d812f650a5b, type: 3}
+  eliteRooms:
+  - {fileID: 3121703774979006679, guid: e1316bfb0bb7f174e9629ab9e55768b5, type: 3}
+  bossArena: {fileID: 8013878650729135563, guid: 5d924e4ef841b494698060740362dd03, type: 3}
+  facePower: {fileID: 11400000, guid: cec1cef7cb1f26b40a5790aae0942f72, type: 2}
+  dungeons: []

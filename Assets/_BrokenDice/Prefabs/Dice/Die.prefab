@@ -135,12 +135,29 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 78120da2b3dc76744b91ae928a4dec13, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BrokenDice.Dice.ThrownDie
-  throwSpeed: 26
+  throwSpeed: 20
   range: 12
   hitRadius: 0.35
-  returnSpeed: 30
-  returnAcceleration: 25
+  lowCoverHeight: 1.25
+  returnStartSpeed: 14
+  returnSpeed: 26
+  returnAcceleration: 20
   catchRadius: 1
+  homingTurnRate: 260
+  homingMaxAngle: 50
+  hitImpactDamage: 3
+  hitImpactStrengthScale: 0.25
+  hitImpactHitStop: 0.025
+  ricochetRange: 7
+  ricochetDamage: 0.6
+  poisonDuration: 3
+  spinAuraRadius: 2.2
+  spinAuraInterval: 0.3
+  comboPairRadius: 2.5
+  comboTripleRadius: 3.6
+  recallSpeedMultiplier: 1.5
+  impactDamage: 6
+  impactStrengthScale: 0.5
   spinDuration: 0.8
   wallSpinDuration: 0.3
   hoverHeight: 2.4

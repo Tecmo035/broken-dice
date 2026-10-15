@@ -18,6 +18,7 @@ namespace BrokenDice.Enemies
         [Tooltip("Açıksa çember düşmanın etrafında, kapalıysa oyuncunun bulunduğu yerde çıkar.")] public bool centerOnSelf = false;
         [Tooltip("Oyuncunun altında çıkan çember, uyarının bu oranına kadar oyuncuyu takip eder.")] [Range(0f, 1f)] public float followTargetUntil = 0.3f;
         [Tooltip("Vuruştan sonra düşman kendini yok etsin mi (patlayan düşman)? Bu durumda ödül düşmez.")] public bool killSelf = false;
+        [Tooltip("İsabet eden oyuncu bu kadar saniye yerinden kıpırdayamaz (dash ile kurtulabilir). 0 = yok. Kök Sarmaşık.")] public float rootPlayerSeconds = 0f;
 
         [Header("His")]
         public float impactShake = 0.35f;
@@ -45,6 +46,7 @@ namespace BrokenDice.Enemies
                 if (Vector3.Distance(a, b) <= radius + 0.3f)
                 {
                     target.Dice.TakeDamage(new DamageInfo(damage, target.transform.position + Vector3.up, enemy.gameObject));
+                    if (rootPlayerSeconds > 0f && target.Motor != null) target.Motor.Root(rootPlayerSeconds);
                 }
             }
 

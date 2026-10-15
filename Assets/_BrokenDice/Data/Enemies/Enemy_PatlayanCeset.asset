@@ -15,7 +15,9 @@ MonoBehaviour:
   displayName: Patlayan Ceset
   maxHealth: 25
   movement: 0
-  moveSpeed: 2.4
+  moveSpeed: 6.6
+  speedRelativeToPlayer: 1.1
+  maxSpeedRelativeToPlayer: 1.35
   turnSpeed: 720
   preferredDistance: 8
   retreatDistance: 5

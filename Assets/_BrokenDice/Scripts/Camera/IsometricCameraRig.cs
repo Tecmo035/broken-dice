@@ -86,6 +86,9 @@ namespace BrokenDice.CameraSystem
         /// <summary>Ekranı sarsar. Daha güçlü bir sarsıntı zayıf olanın yerine geçer.</summary>
         public void Shake(float strength, float duration)
         {
+            // Ayarlar: ekran sarsıntısı kapalı / yarım / tam
+            strength *= BrokenDice.Core.GameSettings.ShakeFactor;
+            if (strength <= 0f) return;
             float remaining = shakeDuration > 0f ? shakeStrength * (shakeTimeLeft / shakeDuration) : 0f;
             if (strength < remaining) return;
 

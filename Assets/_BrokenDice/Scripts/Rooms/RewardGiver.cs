@@ -9,7 +9,8 @@ namespace BrokenDice.Rooms
     /// <summary>Sandık ödüllerini veren yardımcı.</summary>
     public static class RewardGiver
     {
-        public static void Give(RoomReward reward, Vector3 position)
+        /// <param name="currencyOverride">0'dan büyükse Kırıntı sandığı bu kadar verir (elit oda sandığı).</param>
+        public static void Give(RoomReward reward, Vector3 position, int currencyOverride = 0)
         {
             PlayerRoot player = PlayerRoot.Instance;
             RoomAssets assets = RoomAssets.Instance;
@@ -20,7 +21,7 @@ namespace BrokenDice.Rooms
             switch (reward)
             {
                 case RoomReward.Currency:
-                    SpawnCurrency(position, assets.currencyChestAmount);
+                    SpawnCurrency(position, currencyOverride > 0 ? currencyOverride : assets.currencyChestAmount);
                     break;
 
                 case RoomReward.Dice:
@@ -29,9 +30,11 @@ namespace BrokenDice.Rooms
                     break;
 
                 case RoomReward.Boon:
-                    // GEÇİCİ: Aşama 7'de 3 Lütuf kartından seçim ekranı gelecek
-                    if (player.Modifiers != null) player.Modifiers.BuffMultiplier += assets.boonPlaceholderBonus;
-                    DamageNumbers.Show(textPos, $"LÜTUF: +%{Mathf.RoundToInt(assets.boonPlaceholderBonus * 100f)} HASAR", UITextKey.EliteLabel, 1.6f, 50f);
+                    // Lütuf seçim ekranı açılır; teklif edilecek Lütuf kalmadıysa Kırıntı verilir
+                    if (BoonChoiceScreen.Instance == null || !BoonChoiceScreen.Instance.Open())
+                    {
+                        SpawnCurrency(position, assets.currencyChestAmount);
+                    }
                     break;
             }
         }

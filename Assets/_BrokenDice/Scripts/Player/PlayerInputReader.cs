@@ -25,8 +25,17 @@ namespace BrokenDice.Player
         /// <summary>Kaçınma tuşuna bu karede basıldı mı? (Space)</summary>
         public bool DashPressed { get; private set; }
 
+        /// <summary>Geri çağırma tuşuna bu karede basıldı mı? (sağ tık / Q, kolda LT)</summary>
+        public bool RecallPressed { get; private set; }
+
         /// <summary>Etkileşim tuşuna bu karede basıldı mı? (E)</summary>
         public bool InteractPressed { get; private set; }
+
+        /// <summary>Sağ çubuk nişanı (kol). Kullanılmıyorsa sıfır.</summary>
+        public Vector2 AimStick { get; private set; }
+
+        /// <summary>Oyuncu en son kolu mu kullandı?</summary>
+        public bool UsingGamepad => BrokenDice.Core.InputDevice.UsingGamepad;
 
         /// <summary>Menü açıkken ya da ölünce girdiyi kilitlemek için.</summary>
         public bool Locked { get; set; }
@@ -60,27 +69,54 @@ namespace BrokenDice.Player
             if (Locked)
             {
                 Move = Vector2.zero;
-                AttackPressed = AttackHeld = DashPressed = InteractPressed = false;
+                AimStick = Vector2.zero;
+                AttackPressed = AttackHeld = DashPressed = InteractPressed = RecallPressed = false;
                 return;
             }
 
             Move = moveAction != null ? moveAction.ReadValue<Vector2>() : ReadKeyboardMove(keyboard);
             Move = Vector2.ClampMagnitude(Move, 1f);
 
+            // Şablondaki Attack aksiyonu kolda X'e de bağlı; X etkileşim tuşu olduğu için koldan gelen basış yok sayılır
+            // (kolun atış tuşları aşağıda ayrıca okunur)
+            bool fromPad = attackAction != null && attackAction.activeControl != null && attackAction.activeControl.device is Gamepad;
             AttackPressed = attackAction != null
-                ? attackAction.WasPressedThisFrame()
+                ? attackAction.WasPressedThisFrame() && !fromPad
                 : mouse != null && mouse.leftButton.wasPressedThisFrame;
 
             AttackHeld = attackAction != null
-                ? attackAction.IsPressed()
+                ? attackAction.IsPressed() && !fromPad
                 : mouse != null && mouse.leftButton.isPressed;
 
             DashPressed = dashAction != null
                 ? dashAction.WasPressedThisFrame()
                 : keyboard != null && keyboard.spaceKey.wasPressedThisFrame;
 
+            // Geri çağırma: sağ tık ya da Q
+            RecallPressed = (mouse != null && mouse.rightButton.wasPressedThisFrame) || (keyboard != null && keyboard.qKey.wasPressedThisFrame);
+
             // Şablondaki Interact aksiyonu "basılı tut" etkileşimli olabildiği için E tuşu doğrudan okunuyor
             InteractPressed = keyboard != null && keyboard.eKey.wasPressedThisFrame;
+
+            // Oyun kolu: aksiyon dosyasından bağımsız, tam düzen burada garanti edilir
+            //   Sol çubuk hareket · Sağ çubuk nişan · RT/RB zar at · LT geri çağır · A/LB kaçınma · X etkileşim
+            Gamepad pad = Gamepad.current;
+            if (pad != null)
+            {
+                Vector2 stick = BrokenDice.Core.InputDevice.ReadStick(pad.leftStick);
+                if (stick.sqrMagnitude > Move.sqrMagnitude) Move = stick;
+                AimStick = BrokenDice.Core.InputDevice.ReadStick(pad.rightStick);
+
+                AttackPressed |= pad.rightTrigger.wasPressedThisFrame || pad.rightShoulder.wasPressedThisFrame;
+                AttackHeld |= pad.rightTrigger.isPressed || pad.rightShoulder.isPressed;
+                DashPressed |= pad.buttonSouth.wasPressedThisFrame || pad.leftShoulder.wasPressedThisFrame;
+                RecallPressed |= pad.leftTrigger.wasPressedThisFrame;
+                InteractPressed |= pad.buttonWest.wasPressedThisFrame;
+            }
+            else
+            {
+                AimStick = Vector2.zero;
+            }
         }
 
         /// <summary>Aksiyon dosyası yoksa klavyeden hareket okur.</summary>

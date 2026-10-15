@@ -77,6 +77,7 @@ namespace BrokenDice.EditorTools
             core.enemies = EnemyBuilder.BuildAll(currencyPrefab, core.accent);
             core.player = BuildPlayerPrefab(playerMat, core.accent, diePrefab, crackedPrefab);
             core.hud = UIBuilder.BuildPrefabs(false);
+            BoonBuilder.EnsureBoons();
             return core;
         }
 
@@ -170,6 +171,7 @@ namespace BrokenDice.EditorTools
             root.AddComponent<PlayerMotor>();
             root.AddComponent<CombatModifiers>();
             DiceHand hand = root.AddComponent<DiceHand>();
+            root.AddComponent<BrokenDice.Boons.BoonInventory>();
             PlayerRoot playerRoot = root.AddComponent<PlayerRoot>();
             root.AddComponent<PlayerDiceAttack>();
 

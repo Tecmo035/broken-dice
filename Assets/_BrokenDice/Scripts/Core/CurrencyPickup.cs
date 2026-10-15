@@ -95,7 +95,9 @@ namespace BrokenDice.Core
 
                 if (Vector3.Distance(transform.position, target) <= collectRadius)
                 {
-                    Currency.Add(value);
+                    // Lütuflar toplanan Kırıntıyı artırabilir
+                    float gain = player.Modifiers != null ? player.Modifiers.CurrencyGainMultiplier : 1f;
+                    Currency.Add(Mathf.Max(1, Mathf.RoundToInt(value * gain)));
                     Destroy(gameObject);
                 }
             }

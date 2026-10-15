@@ -1,0 +1,150 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using BrokenDice.Boons;
+using BrokenDice.Dungeons;
+using BrokenDice.Sanctuary;
+using UnityEngine;
+
+namespace BrokenDice.Core
+{
+    /// <summary>
+    /// Kalıcı ilerlemenin diske kaydı (JSON). Oyun açılırken otomatik yüklenir.
+    /// Kaydedilenler: Kırıntı, statlar, açılan zindanlar, geri alınan yüzler ve Yüz Güçleri,
+    /// zarlar (sayı + her birinin yüzü), sahip olunan ve takılı kalıcı eşyalar.
+    /// Kaydetme anları: Sığınak'ta her satın alma/ekran kapanışı, zindan bitişi, ölüm ve oyundan çıkış.
+    /// Dosya: Application.persistentDataPath/brokendice_save.json
+    /// </summary>
+    public static class SaveSystem
+    {
+        private const string FileName = "brokendice_save.json";
+        private const int Version = 1;
+
+        [Serializable]
+        private class SaveData
+        {
+            public int version = Version;
+            public int currency;
+            public int highestUnlocked = 1;
+            public List<int> shards = new List<int>();
+            public List<string> facePowers = new List<string>();
+            public List<string> chosenFacePowers = new List<string>();
+            public int strength = PlayerStats.StartingValue;
+            public int agility = PlayerStats.StartingValue;
+            public int intellect = PlayerStats.StartingValue;
+            public int vitality = PlayerStats.StartingValue;
+            public List<int> dieFaces = new List<int>();
+            public List<string> ownedRelics = new List<string>();
+            public List<string> equippedRelics = new List<string>();
+        }
+
+        public static string FilePath => Path.Combine(Application.persistentDataPath, FileName);
+        public static bool Loaded { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void Initialize()
+        {
+            Load();
+            Application.quitting -= Save;
+            Application.quitting += Save;
+        }
+
+        public static void Save()
+        {
+            try
+            {
+                SaveData d = new SaveData
+                {
+                    currency = Currency.Amount,
+                    highestUnlocked = GameProgress.HighestUnlockedDungeon,
+                    shards = new List<int>(GameProgress.Shards),
+                    strength = PlayerStats.Strength,
+                    agility = PlayerStats.Agility,
+                    intellect = PlayerStats.Intellect,
+                    vitality = PlayerStats.Vitality,
+                    dieFaces = new List<int>(Loadout.DieFaces),
+                };
+                foreach (BoonDefinition p in GameProgress.FacePowers) if (p != null) d.facePowers.Add(p.name);
+                foreach (BoonDefinition p in GameProgress.ChosenFacePowers) if (p != null) d.chosenFacePowers.Add(p.name);
+                foreach (RelicDefinition r in Loadout.OwnedRelics) if (r != null) d.ownedRelics.Add(r.name);
+                foreach (RelicDefinition r in Loadout.EquippedRelics) if (r != null) d.equippedRelics.Add(r.name);
+
+                File.WriteAllText(FilePath, JsonUtility.ToJson(d, true));
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[Broken Dice] Kayıt yazılamadı: " + e.Message);
+            }
+        }
+
+        public static void Load()
+        {
+            Loaded = true;
+            SaveData d = null;
+            try
+            {
+                if (File.Exists(FilePath)) d = JsonUtility.FromJson<SaveData>(File.ReadAllText(FilePath));
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[Broken Dice] Kayıt okunamadı, sıfırdan başlanıyor: " + e.Message);
+            }
+
+            if (d == null)
+            {
+                ResetState();
+                return;
+            }
+
+            Currency.Load(d.currency);
+            PlayerStats.Load(d.strength, d.agility, d.intellect, d.vitality);
+            GameProgress.Load(d.highestUnlocked, d.shards, ResolveFacePowers(d.facePowers), ResolveFacePowers(d.chosenFacePowers));
+
+            SanctuaryCatalog catalog = SanctuaryCatalog.Instance;
+            List<RelicDefinition> owned = new List<RelicDefinition>();
+            List<RelicDefinition> equipped = new List<RelicDefinition>();
+            if (catalog != null)
+            {
+                foreach (string n in d.ownedRelics) { RelicDefinition r = catalog.FindRelic(n); if (r != null) owned.Add(r); }
+                foreach (string n in d.equippedRelics) { RelicDefinition r = catalog.FindRelic(n); if (r != null) equipped.Add(r); }
+            }
+            Loadout.Load(d.dieFaces, owned, equipped);
+        }
+
+        /// <summary>Kaydı siler ve her şeyi başlangıca döndürür.</summary>
+        public static void Delete()
+        {
+            try { if (File.Exists(FilePath)) File.Delete(FilePath); }
+            catch (Exception e) { Debug.LogWarning("[Broken Dice] Kayıt silinemedi: " + e.Message); }
+            ResetState();
+        }
+
+        private static void ResetState()
+        {
+            Currency.Load(0);
+            PlayerStats.Reset();
+            GameProgress.Reset();
+            Loadout.Reset();
+        }
+
+        /// <summary>Yüz Güçleri dosya adından bulunur (tema kataloğundaki bossların güçleri).</summary>
+        private static List<BoonDefinition> ResolveFacePowers(List<string> names)
+        {
+            List<BoonDefinition> result = new List<BoonDefinition>();
+            WorldCatalog world = WorldCatalog.Instance;
+            if (names == null || world == null || world.themes == null) return result;
+            foreach (string n in names)
+            {
+                foreach (RealmDefinition realm in world.themes)
+                {
+                    if (realm != null && realm.facePower != null && realm.facePower.name == n)
+                    {
+                        result.Add(realm.facePower);
+                        break;
+                    }
+                }
+            }
+            return result;
+        }
+    }
+}

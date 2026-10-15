@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using BrokenDice.CameraSystem;
 using BrokenDice.Combat;
 using BrokenDice.UI;
@@ -22,12 +23,41 @@ namespace BrokenDice.Dice
     public class ThrownDie : MonoBehaviour
     {
         [Header("Uçuş")]
-        [SerializeField, Tooltip("İleri uçuş hızı (birim/sn).")] private float throwSpeed = 26f;
+        [SerializeField, Tooltip("İleri uçuş hızı (birim/sn).")] private float throwSpeed = 20f;
         [SerializeField, Tooltip("Hiçbir şeye çarpmazsa gideceği en uzak mesafe.")] private float range = 12f;
         [SerializeField, Tooltip("Çarpışma yarıçapı.")] private float hitRadius = 0.35f;
-        [SerializeField, Tooltip("Geri dönüş hızı.")] private float returnSpeed = 30f;
-        [SerializeField, Tooltip("Dönüşte saniyede eklenen hız.")] private float returnAcceleration = 25f;
+        [SerializeField, Tooltip("Üst yüzeyi bu yükseklikten alçak engeller (yarım duvar, alçak siper) zarı durdurmaz; zar üstünden geçer.")] private float lowCoverHeight = 1.25f;
+        [SerializeField, Tooltip("Dönüşün başladığı hız (kısa bir duraklayıp geri gelme hissi).")] private float returnStartSpeed = 14f;
+        [SerializeField, Tooltip("Dönüşün ulaşabileceği en yüksek hız (oyuncunun yürüme hızının ~4 katı).")] private float returnSpeed = 26f;
+        [SerializeField, Tooltip("Dönüşte saniyede eklenen hız.")] private float returnAcceleration = 20f;
         [SerializeField, Tooltip("Oyuncuya bu kadar yaklaşınca yakalanır.")] private float catchRadius = 1f;
+
+        [Header("Kol: zar mıknatısı")]
+        [SerializeField, Tooltip("Nişan yardımının hedefine doğru dönme hızı (derece/sn). 0 = kapalı.")] private float homingTurnRate = 260f;
+        [SerializeField, Tooltip("Hedef bu açıdan fazla saparsa zar kıvrılmayı bırakır.")] private float homingMaxAngle = 50f;
+
+        [Header("Çarpma hasarı (her vuruşta, sonuç beklenmeden)")]
+        [SerializeField, Tooltip("Zar düşmana değdiği an verdiği küçük hasar. Asıl hasar sonuç gelince ikinci darbe olarak gelir.")] private float hitImpactDamage = 3f;
+        [SerializeField, Tooltip("Güç bonusunun normal çarpma hasarına geçen oranı.")] private float hitImpactStrengthScale = 0.25f;
+        [SerializeField] private float hitImpactHitStop = 0.025f;
+
+        [Header("Davranış Lütufları")]
+        [SerializeField, Tooltip("Seken Zar: sekebileceği en uzak düşman.")] private float ricochetRange = 7f;
+        [SerializeField, Tooltip("Seken Zar: her sekmede hasar çarpanı.")] private float ricochetDamage = 0.6f;
+        [SerializeField, Tooltip("Zehirli Kemik: zehir süresi.")] private float poisonDuration = 3f;
+        [SerializeField, Tooltip("Dönen Bıçak: etki yarıçapı.")] private float spinAuraRadius = 2.2f;
+        [SerializeField, Tooltip("Dönen Bıçak: vuruş aralığı.")] private float spinAuraInterval = 0.3f;
+
+        [Header("Zar kombinasyonları")]
+        [SerializeField, Tooltip("ÇİFT patlama yarıçapı.")] private float comboPairRadius = 2.5f;
+        [SerializeField, Tooltip("ÜÇLÜ patlama yarıçapı.")] private float comboTripleRadius = 3.6f;
+
+        [Header("Geri çağırma")]
+        [SerializeField, Tooltip("Çağrılan zarın dönüş hızı çarpanı.")] private float recallSpeedMultiplier = 1.5f;
+
+        [Header("Dash-atış: çarpma hasarı")]
+        [SerializeField, Tooltip("Dash sırasında atılan zarın değdiği an verdiği kesin hasar (zar sonucundan bağımsız).")] private float impactDamage = 6f;
+        [SerializeField, Tooltip("Güç bonusunun çarpma hasarına geçen oranı.")] private float impactStrengthScale = 0.5f;
 
         [Header("Dönme ve sonuç")]
         [SerializeField, Tooltip("Düşman üstünde dönme süresi (Zekâ ile kısalır).")] private float spinDuration = 0.8f;
@@ -59,9 +89,19 @@ namespace BrokenDice.Dice
         private float currentReturnSpeed;
         private bool spinningOnWall;
         private float holdTimer;
+        private Transform homingTarget;
+        private bool impactThrow;
+        private int bouncesLeft;
+        private float damageScale = 1f;
+        private float auraTimer;
+        private bool recalled;
+        private bool resolvingGroup;
 
         /// <summary>Zarın durumu.</summary>
         public DieState State { get; private set; } = DieState.InHand;
+
+        /// <summary>Bu zarın yüz sayısı (d6, d8...). Zar Ustası'ndan kalıcı olarak yükseltilir.</summary>
+        public int Faces { get; set; } = 6;
 
         /// <summary>Son atılan sonuç.</summary>
         public int LastRoll { get; private set; }
@@ -70,8 +110,13 @@ namespace BrokenDice.Dice
         private float SpinMultiplier => owner != null && owner.Modifiers != null ? owner.Modifiers.SpinTimeMultiplier : 1f;
 
         /// <summary>Zarı verilen yönde fırlatır.</summary>
-        public void Launch(DiceHand hand, Vector3 origin, Vector3 aimDirection)
+        public void Launch(DiceHand hand, Vector3 origin, Vector3 aimDirection, Transform homing = null, bool impact = false)
         {
+            recalled = false;
+            homingTarget = homing;
+            impactThrow = impact;
+            damageScale = 1f;
+            bouncesLeft = hand != null && hand.Modifiers != null ? hand.Modifiers.RicochetCount : 0;
             owner = hand;
             aimDirection.y = 0f;
             direction = aimDirection.sqrMagnitude > 0.0001f ? aimDirection.normalized : hand.transform.forward;
@@ -83,12 +128,14 @@ namespace BrokenDice.Dice
             targetTransform = null;
             State = DieState.Outbound;
             gameObject.SetActive(true);
+            BrokenDice.Core.Haptics.Throw();
         }
 
         /// <summary>Zarı ele geri koyar (görünmez olur).</summary>
         public void Stow()
         {
             State = DieState.InHand;
+            recalled = false;
             target = null;
             targetTransform = null;
             gameObject.SetActive(false);
@@ -115,6 +162,7 @@ namespace BrokenDice.Dice
 
         private void UpdateOutbound(float dt)
         {
+            SteerTowardsTarget(dt);
             float step = throwSpeed * SpeedMultiplier * dt;
 
             if (CastForward(step, out RaycastHit hit, out IDamageable damageable))
@@ -143,6 +191,34 @@ namespace BrokenDice.Dice
             if (travelled >= range) BeginReturn();
         }
 
+        /// <summary>Kol nişan yardımı: zar seçilen hedefe doğru hafifçe kıvrılır (Hades'teki mıknatıs hissi).</summary>
+        private void SteerTowardsTarget(float dt)
+        {
+            float turnRate = homingTurnRate * BrokenDice.Core.GameSettings.AimAssistFactor;
+            if (homingTarget == null || turnRate <= 0f) return;
+            if (!homingTarget.gameObject.activeInHierarchy)
+            {
+                homingTarget = null;
+                return;
+            }
+
+            Vector3 to = homingTarget.position - transform.position;
+            to.y = 0f;
+            if (to.sqrMagnitude < 0.01f) return;
+
+            // Hedef çok yana kaçtıysa (ıskalandıysa) zar düz devam eder
+            if (Vector3.Angle(direction, to) > homingMaxAngle)
+            {
+                homingTarget = null;
+                return;
+            }
+
+            float maxRadians = turnRate * Mathf.Deg2Rad * dt;
+            direction = Vector3.RotateTowards(direction, to.normalized, maxRadians, 0f);
+            direction.y = 0f;
+            direction.Normalize();
+        }
+
         /// <summary>Önündeki ilk engeli bulur (oyuncunun kendisi ve ölü düşmanlar hariç).</summary>
         private bool CastForward(float distance, out RaycastHit best, out IDamageable bestDamageable)
         {
@@ -159,6 +235,9 @@ namespace BrokenDice.Dice
 
                 IDamageable damageable = col.GetComponentInParent<IDamageable>();
                 if (damageable != null && !damageable.IsAlive) continue;
+
+                // Alçak siper kuralı: zar yarım duvarların üstünden geçer (oyuncu siper arkasından da atış yapabilir)
+                if (damageable == null && col.bounds.max.y <= lowCoverHeight) continue;
 
                 if (!found || Hits[i].distance < best.distance)
                 {
@@ -178,6 +257,15 @@ namespace BrokenDice.Dice
             target = damageable;
             targetTransform = damageable is Component c ? c.transform : hitTransform;
             spinningOnWall = false;
+            homingTarget = null;
+
+            // Her vuruş anında küçük bir darbe verir (dash-atışta büyük); zehir de bu anda bulaşır
+            DealImpact(impactThrow);
+            ApplyPoison();
+
+            // Çürüme (Yüz Gücü): değdiği yerde zehir alanı kalır
+            float rot = owner != null && owner.Modifiers != null ? owner.Modifiers.RotPoolDamage : 0f;
+            if (rot > 0f && targetTransform != null) RotZone.Spawn(targetTransform.position, 2f, 3f, rot);
 
             // Aynı düşmana birden fazla zar gelirse üst üste binmesinler
             Vector2 r = Random.insideUnitCircle * 0.4f;
@@ -187,8 +275,84 @@ namespace BrokenDice.Dice
             State = DieState.Spinning;
         }
 
+        /// <summary>
+        /// Çarpma: zar düşmana değdiği an, sonucu beklemeden kesin hasar verir.
+        /// Normal atışta küçük (vuruş anı boş geçmesin), dash-atışta büyük ve "ÇARPMA" yazısıyla.
+        /// </summary>
+        private void DealImpact(bool dash)
+        {
+            impactThrow = false;
+            if (target == null || !target.IsAlive || targetTransform == null) return;
+
+            CombatModifiers m = owner != null ? owner.Modifiers : null;
+            float baseDamage = dash ? impactDamage : hitImpactDamage;
+            float strengthScale = dash ? impactStrengthScale : hitImpactStrengthScale;
+            float amount = baseDamage + (m != null ? m.StrengthBonus * strengthScale : 0f);
+            if (m != null) amount *= m.ItemMultiplier * m.BuffMultiplier * m.FateMultiplier;
+            int damage = Mathf.Max(1, Mathf.RoundToInt(amount));
+
+            Vector3 point = targetTransform.position + Vector3.up * 1.6f;
+            GameObject source = owner != null ? owner.gameObject : gameObject;
+            if (target.TakeDamage(new DamageInfo(damage, point, source, false)))
+            {
+                DamageNumbers.ShowDamage(point, damage, false);
+                if (dash)
+                {
+                    DamageNumbers.Show(point + Vector3.up * 0.5f, "ÇARPMA", UITextKey.Hint, 0.9f, 45f);
+                    if (IsometricCameraRig.Main != null) IsometricCameraRig.Main.Shake(normalShake, normalShakeTime);
+                    HitStop.Play(normalHitStop);
+                }
+                else
+                {
+                    if (IsometricCameraRig.Main != null) IsometricCameraRig.Main.Shake(normalShake * 0.6f, normalShakeTime * 0.7f);
+                    HitStop.Play(hitImpactHitStop);
+                }
+                BrokenDice.Core.Haptics.Hit(false);
+            }
+        }
+
+        /// <summary>Zehirli Kemik Lütufu: vurulan düşmana zehir bulaştırır.</summary>
+        private void ApplyPoison()
+        {
+            float dps = owner != null && owner.Modifiers != null ? owner.Modifiers.PoisonDamagePerSecond : 0f;
+            if (dps <= 0f || targetTransform == null) return;
+            BrokenDice.Enemies.EnemyController enemy = targetTransform.GetComponent<BrokenDice.Enemies.EnemyController>();
+            if (enemy != null) BrokenDice.Enemies.EnemyStatusEffects.Poison(enemy, dps, poisonDuration);
+        }
+
+        /// <summary>Dönen Bıçak Lütufu: düşmanın üstünde dönen zar çevresindekilere aralıklı hasar verir.</summary>
+        private void UpdateSpinAura(float dt)
+        {
+            float damage = owner != null && owner.Modifiers != null ? owner.Modifiers.SpinAuraDamage : 0f;
+            if (damage <= 0f || spinningOnWall || targetTransform == null) return;
+
+            auraTimer -= dt;
+            if (auraTimer > 0f) return;
+            auraTimer = spinAuraInterval;
+
+            Vector3 center = targetTransform.position;
+            int amount = Mathf.Max(1, Mathf.RoundToInt(damage));
+            bool any = false;
+            foreach (BrokenDice.Enemies.EnemyController e in BrokenDice.Enemies.EnemyController.Active.ToArray())
+            {
+                if (e == null || e.IsDead || e.transform == targetTransform) continue;
+                Vector3 d = e.transform.position - center;
+                d.y = 0f;
+                if (d.magnitude > spinAuraRadius) continue;
+                Vector3 point = e.transform.position + Vector3.up * 1.2f;
+                if (e.Health.TakeDamage(new DamageInfo(amount, point, gameObject, false)))
+                {
+                    DamageNumbers.ShowDamage(point, amount, false);
+                    any = true;
+                }
+            }
+            if (any) RingPulse.Spawn(center, spinAuraRadius, new Color(1f, 0.85f, 0.4f, 0.5f), 0.25f, 0.1f);
+        }
+
         private void BeginWallSpin()
         {
+            homingTarget = null;
+            impactThrow = false;
             target = null;
             targetTransform = null;
             spinningOnWall = true;
@@ -204,6 +368,8 @@ namespace BrokenDice.Dice
                 transform.position = Vector3.Lerp(transform.position, goal, 1f - Mathf.Exp(-followSharpness * dt));
             }
 
+            if (holdTimer <= 0f) UpdateSpinAura(dt);
+
             // Zar Yutan gibi düşmanlar zarı sonuçtan sonra bir süre tutar
             if (holdTimer > 0f)
             {
@@ -216,18 +382,116 @@ namespace BrokenDice.Dice
             if (timer <= 0f) Resolve();
         }
 
-        /// <summary>Sonucu atar, hasarı uygular ve geri dönüşü başlatır.</summary>
+        /// <summary>
+        /// Sonuç anı. Aynı düşmanın üstünde aynı anda dönen başka zarlar varsa hepsi birlikte açılır
+        /// ve sonuçlara göre zar kombinasyonu oluşur (ÇİFT / SERİ / ÜÇLÜ).
+        /// </summary>
         private void Resolve()
         {
-            int faces = owner != null ? owner.Faces : 6;
+            if (resolvingGroup || spinningOnWall || targetTransform == null || owner == null)
+            {
+                ResolveSingle();
+                return;
+            }
+
+            // Aynı hedefte dönen ortaklar (duvarda dönenler ve tutulan zarlar hariç)
+            List<ThrownDie> group = new List<ThrownDie> { this };
+            foreach (ThrownDie d in owner.Dice)
+            {
+                if (d == null || d == this || d.State != DieState.Spinning || d.spinningOnWall || d.holdTimer > 0f) continue;
+                if (d.targetTransform != targetTransform) continue;
+                group.Add(d);
+            }
+
+            if (group.Count == 1)
+            {
+                ResolveSingle();
+                return;
+            }
+
+            Vector3 center = targetTransform.position;
+            List<int> rolls = new List<int>();
+            int total = 0;
+            foreach (ThrownDie d in group) d.resolvingGroup = true;
+            foreach (ThrownDie d in group)
+            {
+                total += d.ResolveSingle();
+                rolls.Add(d.LastRoll);
+            }
+            foreach (ThrownDie d in group) d.resolvingGroup = false;
+
+            EvaluateCombo(group, rolls, total, center);
+        }
+
+        /// <summary>
+        /// Zar kombinasyonu: aynı anda açılan zarların sonuçları karşılaştırılır.
+        ///   ÜÇLÜ (3+ aynı sayı): büyük patlama, toplam hasar kadar alan hasarı, kısa ağır çekim.
+        ///   SERİ (3 ardışık sayı, ör. 2-3-4): orta patlama (%60) ve zarlar hızla geri döner.
+        ///   ÇİFT (2 aynı sayı): küçük patlama, toplam hasarın yarısı kadar alan hasarı.
+        /// </summary>
+        private void EvaluateCombo(List<ThrownDie> group, List<int> rolls, int totalDamage, Vector3 center)
+        {
+            int bestSame = 0;
+            foreach (int r in rolls)
+            {
+                int same = 0;
+                foreach (int o in rolls) if (o == r) same++;
+                bestSame = Mathf.Max(bestSame, same);
+            }
+
+            bool straight = false;
+            if (rolls.Count >= 3)
+            {
+                foreach (int r in rolls)
+                {
+                    if (rolls.Contains(r + 1) && rolls.Contains(r + 2)) { straight = true; break; }
+                }
+            }
+
+            int baseDamage = Mathf.Max(totalDamage, 10);
+            GameObject source = gameObject;
+            Vector3 textPos = center + Vector3.up * 3.2f;
+
+            if (bestSame >= 3)
+            {
+                DamageNumbers.Show(textPos, "ÜÇLÜ!", UITextKey.DamageCritical, 1.8f, 70f);
+                CombatUtility.Explode(center, comboTripleRadius, baseDamage, source, false, null, 0.7f);
+                SlowMotion.Play(0.3f, 0.35f);
+                BrokenDice.Core.Haptics.Play(0.8f, 1f, 0.3f);
+            }
+            else if (straight)
+            {
+                DamageNumbers.Show(textPos, "SERİ!", UITextKey.DamageCritical, 1.5f, 65f);
+                CombatUtility.Explode(center, comboPairRadius + 0.5f, Mathf.Max(5, Mathf.RoundToInt(baseDamage * 0.6f)), source, false, null, 0.45f);
+                foreach (ThrownDie d in group) if (d != null) d.Recall();
+                BrokenDice.Core.Haptics.Play(0.5f, 0.8f, 0.2f);
+            }
+            else if (bestSame == 2)
+            {
+                DamageNumbers.Show(textPos, "ÇİFT!", UITextKey.DamageCritical, 1.3f, 60f);
+                CombatUtility.Explode(center, comboPairRadius, Mathf.Max(5, baseDamage / 2), source, false, null, 0.35f);
+                BrokenDice.Core.Haptics.Play(0.4f, 0.6f, 0.15f);
+            }
+        }
+
+        /// <summary>Tek zarın sonucunu atar, hasarı uygular ve dönüşü başlatır. Verdiği hasarı döndürür.</summary>
+        private int ResolveSingle()
+        {
+            int dealt = 0;
+            int faces = Mathf.Max(2, Faces);
             LastRoll = Random.Range(1, faces + 1);
-            bool isMax = LastRoll >= faces;
+            // Kör Talih gibi Lütuflar en düşük atışı yükseltir
+            int minRoll = owner != null && owner.Modifiers != null ? owner.Modifiers.MinRoll : 1;
+            LastRoll = Mathf.Clamp(LastRoll, Mathf.Min(minRoll, faces), faces);
+            bool isMax = DamageCalculator.IsCritical(LastRoll, faces, owner != null && owner.Modifiers != null ? owner.Modifiers.CritFaceBonus : 0);
 
             DamageNumbers.ShowRoll(transform.position + Vector3.up * 0.5f, LastRoll, isMax);
 
             if (!spinningOnWall && target != null && target.IsAlive && targetTransform != null)
             {
                 int damage = DamageCalculator.Calculate(LastRoll, faces, owner != null ? owner.Modifiers : null, out bool critical);
+                // Seken zarın her sekmesi daha az vurur
+                if (damageScale < 0.999f) damage = Mathf.Max(1, Mathf.RoundToInt(damage * damageScale));
                 Vector3 point = targetTransform.position + Vector3.up * 1.2f;
                 GameObject source = owner != null ? owner.gameObject : gameObject;
 
@@ -244,8 +508,24 @@ namespace BrokenDice.Dice
                 }
                 else if (target.TakeDamage(new DamageInfo(damage, point, source, critical)))
                 {
+                    dealt = damage;
                     DamageNumbers.ShowDamage(point, damage, critical);
                     PlayFeedback(critical);
+
+                    // Patlayan Talih: kritik vuruş etrafa yayılır
+                    float blast = owner != null && owner.Modifiers != null ? owner.Modifiers.CritExplosionRadius : 0f;
+                    if (critical && blast > 0f)
+                    {
+                        CombatUtility.Explode(targetTransform.position, blast, Mathf.Max(1, damage / 2), gameObject, false, target, 0f);
+                    }
+
+                    // Zincir gücü: vurulan düşman kısa süre yerinde kalır
+                    float root = owner != null && owner.Modifiers != null ? owner.Modifiers.RootOnHitSeconds : 0f;
+                    if (root > 0f)
+                    {
+                        BrokenDice.Enemies.EnemyController enemy = targetTransform.GetComponent<BrokenDice.Enemies.EnemyController>();
+                        if (enemy != null) enemy.Root(root);
+                    }
                 }
 
                 // Zarı tutan düşman
@@ -255,11 +535,28 @@ namespace BrokenDice.Dice
                 {
                     holdTimer = hold;
                     DamageNumbers.Show(transform.position + Vector3.up * 0.4f, "TUTULDU", UITextKey.Hint, 1f, 40f);
-                    return;
+                    return dealt;
                 }
+
+                // Seken Zar: yakındaki başka bir düşmana atlar ve orada yeniden atılır
+                if (TryBounce()) return dealt;
             }
 
             BeginReturn();
+            return dealt;
+        }
+
+        private bool TryBounce()
+        {
+            if (bouncesLeft <= 0) return false;
+            BrokenDice.Enemies.EnemyController next = CombatUtility.NearestEnemy(transform.position, ricochetRange, targetTransform);
+            if (next == null) return false;
+
+            bouncesLeft--;
+            damageScale *= ricochetDamage;
+            // Zar yeni hedefin üstüne süzülerek atlar (dönme konumuna doğru takip eder)
+            BeginSpin(next.Health, next.transform);
+            return true;
         }
 
         private void PlayFeedback(bool critical)
@@ -269,6 +566,7 @@ namespace BrokenDice.Dice
                 IsometricCameraRig.Main.Shake(critical ? criticalShake : normalShake, critical ? criticalShakeTime : normalShakeTime);
             }
             HitStop.Play(critical ? criticalHitStop : normalHitStop);
+            BrokenDice.Core.Haptics.Hit(critical);
         }
 
         // ---------------------------------------------------------------- Dönüş
@@ -276,10 +574,25 @@ namespace BrokenDice.Dice
         private void BeginReturn()
         {
             holdTimer = 0f;
+            homingTarget = null;
+            impactThrow = false;
             target = null;
             targetTransform = null;
-            currentReturnSpeed = returnSpeed * SpeedMultiplier * 0.6f;
+            currentReturnSpeed = returnStartSpeed * SpeedMultiplier;
             State = DieState.Returning;
+        }
+
+        /// <summary>
+        /// Geri çağırma: zar hızla sahibine döner (hasar vermez).
+        /// Dönmekte olan zar sonuç atamadan döner (çağırmanın bedeli). Zar Yutan'ın tuttuğu zar da kurtulur.
+        /// </summary>
+        public bool Recall()
+        {
+            if (State == DieState.InHand) return false;
+            if (State != DieState.Returning) BeginReturn();
+            recalled = true;
+            currentReturnSpeed = returnSpeed * SpeedMultiplier * recallSpeedMultiplier;
+            return true;
         }
 
         private void UpdateReturn(float dt)
@@ -291,7 +604,7 @@ namespace BrokenDice.Dice
             }
 
             Vector3 goal = owner.ThrowOrigin;
-            float maxSpeed = returnSpeed * SpeedMultiplier * 1.5f;
+            float maxSpeed = returnSpeed * SpeedMultiplier * (recalled ? recallSpeedMultiplier : 1f);
             currentReturnSpeed = Mathf.Min(currentReturnSpeed + returnAcceleration * dt, maxSpeed);
 
             // Geri dönerken engellerden geçer (oyuncu zarını hiç kaybetmesin)

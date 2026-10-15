@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6e08ec0777113124bbf536b0374a3f78, type: 3}
+  m_Name: SanctuaryCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::BrokenDice.Sanctuary.SanctuaryCatalog
+  relics:
+  - {fileID: 11400000, guid: 4de23a37d6142c649a6505d9b35d6180, type: 2}
+  - {fileID: 11400000, guid: edbf496eb986aa643b3bc9623d967431, type: 2}
+  - {fileID: 11400000, guid: 51ecaf7e9a6dc2044b7b0d94149bb956, type: 2}
+  - {fileID: 11400000, guid: 2ec248d57baca7e46bdbdb178f6bde76, type: 2}
+  - {fileID: 11400000, guid: eba01587756818047afb849ced9930e0, type: 2}
+  - {fileID: 11400000, guid: b5a55255b5b013b4dac2429804453078, type: 2}
+  - {fileID: 11400000, guid: dfbc984c77e8bec409c150a5a5503611, type: 2}
+  - {fileID: 11400000, guid: 77675c57592bb2249bb5a5e898e9b33a, type: 2}
+  - {fileID: 11400000, guid: 701972f1e9233504aab6ada29a45ed88, type: 2}
+  - {fileID: 11400000, guid: 308079795ac1df6499b2a2f30130e80b, type: 2}
+  - {fileID: 11400000, guid: 81a0eee26544ce54eb9ce246231bbd96, type: 2}
+  - {fileID: 11400000, guid: f310c8ca0f4bf1c4e8aa7f659031e4bb, type: 2}
+  - {fileID: 11400000, guid: ce403b36027d0ed468493a9a4642cc3f, type: 2}
+  - {fileID: 11400000, guid: a6ee3ff010173d94c8486709044413dc, type: 2}
+  - {fileID: 11400000, guid: fba6bf09fa1318e409267fb281433d0f, type: 2}
+  - {fileID: 11400000, guid: 26d2b5ce672d14a44a694a6ad48388e6, type: 2}
+  - {fileID: 11400000, guid: afdff62bc68f1bc49b6d7d839ba8acf7, type: 2}
+  - {fileID: 11400000, guid: e9e226b6c03c42548a53556e7b3e8f49, type: 2}
+  relicSlots: 6
+  statBaseCost: 40
+  statCostGrowth: 1.15
+  newDieCosts: 900100008403000008070000
+  faceBaseCost: 100
+  faceCostGrowth: 1.5
+  maxFaces: 20

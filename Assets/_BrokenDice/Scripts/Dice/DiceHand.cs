@@ -10,18 +10,17 @@ namespace BrokenDice.Dice
     /// Oyuncunun zarları = canı.
     /// Can = elindeki zar + havadaki zar. Vurulunca bir zar çatlar ve yere düşer (önce eldeki, yoksa havadaki en yakın).
     /// Çatlak zar süresi içinde toplanırsa geri gelir. Son zar çatladığı an oyuncu ölür.
+    ///
+    /// Her zarın kendi yüz sayısı vardır (Zar Ustası'ndan tek tek yükseltilir). Zar sayısı ve yüzler
+    /// Sığınak'taki kalıcı yükseltmelerden (Loadout) gelir; zindan içinde maksimum zar artmaz.
+    /// Kaybedilen bir zar geri gelince (oda temizleme, Zar Sandığı) eksik zarların en yükseği geri verilir.
     /// </summary>
     public class DiceHand : MonoBehaviour, IDamageable
     {
-        /// <summary>Oyunun izin verdiği en yüksek zar sayısı (Dayanıklılık tavanı).</summary>
-        public const int AbsoluteMaxDice = 6;
-
-        [Header("Zar sayısı")]
-        [SerializeField, Range(1, AbsoluteMaxDice), Tooltip("Zindana kaç zarla girilir.")] private int startingDice = 3;
-        [SerializeField, Range(1, AbsoluteMaxDice), Tooltip("Şu anki maksimum zar (ileride Dayanıklılık belirleyecek).")] private int maxDice = 3;
+        /// <summary>Oyunun izin verdiği en yüksek zar sayısı.</summary>
+        public const int AbsoluteMaxDice = BrokenDice.Core.Loadout.AbsoluteMaxDice;
 
         [Header("Zar")]
-        [SerializeField, Tooltip("Zarın yüz sayısı (Zar Ustası ile 6 → 8 → 10 → 12 → 20).")] private int faces = 6;
         [SerializeField] private ThrownDie diePrefab;
         [SerializeField] private CrackedDiePickup crackedDiePrefab;
 
@@ -33,6 +32,9 @@ namespace BrokenDice.Dice
 
         private readonly List<ThrownDie> dice = new List<ThrownDie>();
         private readonly List<CrackedDiePickup> cracked = new List<CrackedDiePickup>();
+        /// <summary>Sahip olunan zarların yüzleri (Loadout'tan, büyükten küçüğe).</summary>
+        private readonly List<int> slotFaces = new List<int>();
+        private int maxDice;
 
         private PlayerRoot root;
         private Renderer[] renderers;
@@ -63,11 +65,16 @@ namespace BrokenDice.Dice
         public int InHandCount { get { int n = 0; foreach (ThrownDie d in dice) if (d.State == DieState.InHand) n++; return n; } }
         public int InAirCount => Life - InHandCount;
         public IReadOnlyList<CrackedDiePickup> CrackedDice => cracked;
+        /// <summary>Eldeki ve havadaki zarlar.</summary>
+        public IReadOnlyList<ThrownDie> Dice => dice;
 
-        public int Faces
+        /// <summary>Kayıp zarların yüzleri (büyükten küçüğe). HUD'daki boş yuvalar için.</summary>
+        public List<int> MissingFaces()
         {
-            get => faces;
-            set { faces = Mathf.Clamp(value, 2, 100); Changed?.Invoke(); }
+            List<int> missing = new List<int>(slotFaces);
+            foreach (ThrownDie d in dice) missing.Remove(d.Faces);
+            foreach (CrackedDiePickup p in cracked) if (p != null) missing.Remove(p.Faces);
+            return missing;
         }
 
         public CombatModifiers Modifiers { get; private set; }
@@ -81,10 +88,28 @@ namespace BrokenDice.Dice
             Modifiers = GetComponent<CombatModifiers>();
             renderers = GetComponentsInChildren<Renderer>();
 
-            maxDice = Mathf.Clamp(maxDice, 1, AbsoluteMaxDice);
-            startingDice = Mathf.Clamp(startingDice, 1, maxDice);
+            BuildFromLoadout();
+        }
 
-            for (int i = 0; i < startingDice; i++) CreateDie();
+        /// <summary>
+        /// Zarları Sığınak'taki kalıcı yükseltmelere göre baştan kurar (zindan başı ve Sığınak'ta satın almadan sonra).
+        /// Zindana her zaman bütün zarlarla girilir.
+        /// </summary>
+        public void BuildFromLoadout()
+        {
+            foreach (ThrownDie d in dice) if (d != null) Destroy(d.gameObject);
+            dice.Clear();
+            foreach (CrackedDiePickup p in cracked) if (p != null) Destroy(p.gameObject);
+            cracked.Clear();
+
+            slotFaces.Clear();
+            slotFaces.AddRange(BrokenDice.Core.Loadout.DieFaces);
+            if (slotFaces.Count == 0) slotFaces.Add(BrokenDice.Core.Loadout.StartingFaces);
+            slotFaces.Sort((a, b) => b.CompareTo(a));
+            maxDice = Mathf.Clamp(slotFaces.Count, 1, AbsoluteMaxDice);
+
+            for (int i = 0; i < maxDice; i++) CreateDie(slotFaces[i]);
+            Changed?.Invoke();
         }
 
         private void Update()
@@ -108,18 +133,24 @@ namespace BrokenDice.Dice
         // ---------------------------------------------------------------- Atış
 
         /// <summary>Eldeki bir zarı fırlatır. Elde zar yoksa false.</summary>
-        public bool TryThrow(Vector3 aimDirection)
+        /// <param name="homingTarget">Zarın hafifçe kıvrılacağı hedef (kol nişan yardımı). Boş olabilir.</param>
+        /// <param name="impactThrow">Dash-atış: zar değdiği an kesin çarpma hasarı verir.</param>
+        public bool TryThrow(Vector3 aimDirection, Transform homingTarget = null, bool impactThrow = false)
         {
             if (dead) return false;
 
+            // En çok yüzlü zar önce atılır (eldeki zayıf zarlar vurulunca ilk çatlayanlar olur)
+            ThrownDie best = null;
             foreach (ThrownDie d in dice)
             {
                 if (d.State != DieState.InHand) continue;
-                d.Launch(this, ThrowOrigin, aimDirection);
-                Changed?.Invoke();
-                return true;
+                if (best == null || d.Faces > best.Faces) best = d;
             }
-            return false;
+            if (best == null) return false;
+
+            best.Launch(this, ThrowOrigin, aimDirection, homingTarget, impactThrow);
+            Changed?.Invoke();
+            return true;
         }
 
         /// <summary>Geri dönen zar yakalanınca ThrownDie çağırır.</summary>
@@ -127,6 +158,16 @@ namespace BrokenDice.Dice
         {
             die.Stow();
             Changed?.Invoke();
+        }
+
+        /// <summary>Geri çağırma: havadaki bütün zarlar hemen döner (hasar vermez). Hiç zar yoksa false.</summary>
+        public bool RecallFlying()
+        {
+            if (dead) return false;
+            bool any = false;
+            foreach (ThrownDie d in dice) any |= d.Recall();
+            if (any) Changed?.Invoke();
+            return any;
         }
 
         // ---------------------------------------------------------------- Hasar
@@ -149,31 +190,41 @@ namespace BrokenDice.Dice
             Vector3 startPosition = fromHand ? ThrowOrigin : victim.transform.position;
             Vector3 dropPosition = fromHand ? KnockedPosition(info) : victim.transform.position;
 
+            int victimFaces = victim.Faces;
             dice.Remove(victim);
             Destroy(victim.gameObject);
-            SpawnCrackedDie(startPosition, dropPosition);
+            SpawnCrackedDie(startPosition, dropPosition, victimFaces);
 
-            invulnerableTimer = invulnerabilityAfterHit;
+            invulnerableTimer = invulnerabilityAfterHit + (Modifiers != null ? Modifiers.InvulnerabilityBonus : 0f);
+            BrokenDice.Core.RunStats.DieLost();
             Damaged?.Invoke(info);
 
             if (dice.Count == 0)
             {
                 dead = true;
+                BrokenDice.Core.Haptics.Death();
                 Changed?.Invoke();
                 Died?.Invoke();
             }
             else
             {
+                BrokenDice.Core.Haptics.Hurt();
                 Changed?.Invoke();
             }
 
             return true;
         }
 
-        /// <summary>Çatlayacak zar: önce eldekiler, elde yoksa havadaki en yakın zar.</summary>
+        /// <summary>Çatlayacak zar: önce eldekilerin en az yüzlüsü, elde yoksa havadaki en yakın zar.</summary>
         private ThrownDie PickVictim()
         {
-            foreach (ThrownDie d in dice) if (d.State == DieState.InHand) return d;
+            ThrownDie weakest = null;
+            foreach (ThrownDie d in dice)
+            {
+                if (d.State != DieState.InHand) continue;
+                if (weakest == null || d.Faces < weakest.Faces) weakest = d;
+            }
+            if (weakest != null) return weakest;
 
             ThrownDie nearest = null;
             float best = float.MaxValue;
@@ -185,11 +236,11 @@ namespace BrokenDice.Dice
             return nearest;
         }
 
-        private void SpawnCrackedDie(Vector3 from, Vector3 to)
+        private void SpawnCrackedDie(Vector3 from, Vector3 to, int dieFaces)
         {
             if (crackedDiePrefab == null) return;
             CrackedDiePickup pickup = Instantiate(crackedDiePrefab);
-            pickup.Init(this, from, to, crackedDieLifetime);
+            pickup.Init(this, from, to, crackedDieLifetime + (Modifiers != null ? Modifiers.CrackedLifetimeBonus : 0f), dieFaces);
             cracked.Add(pickup);
         }
 
@@ -218,7 +269,7 @@ namespace BrokenDice.Dice
         public void RestoreFromPickup(CrackedDiePickup pickup)
         {
             cracked.Remove(pickup);
-            if (!dead && dice.Count < maxDice) CreateDie();
+            if (!dead && dice.Count < maxDice) CreateDie(pickup.Faces);
             Changed?.Invoke();
         }
 
@@ -226,6 +277,13 @@ namespace BrokenDice.Dice
         public void PickupExpired(CrackedDiePickup pickup)
         {
             cracked.Remove(pickup);
+
+            // Kemik Mayın Lütufu: kaybolan zar patlar (oyuncuya zarar vermez)
+            float mine = Modifiers != null ? Modifiers.CrackedMineDamage : 0f;
+            if (mine > 0f && pickup != null)
+            {
+                CombatUtility.Explode(pickup.transform.position, 3f, Mathf.RoundToInt(mine), pickup.gameObject, false);
+            }
             Changed?.Invoke();
         }
 
@@ -244,7 +302,7 @@ namespace BrokenDice.Dice
             foreach (CrackedDiePickup p in cracked)
             {
                 if (p == null) continue;
-                if (restore && !dead && dice.Count < maxDice) CreateDie();
+                if (restore && !dead && dice.Count < maxDice) CreateDie(p.Faces);
                 Destroy(p.gameObject);
             }
             cracked.Clear();
@@ -261,20 +319,17 @@ namespace BrokenDice.Dice
         {
             // Yerdeki çatlak zarlar da yuva tutar: toplanınca geri gelecekleri için maksimum aşılmasın
             if (dead || dice.Count + cracked.Count >= maxDice) return false;
-            CreateDie();
+
+            // Kayıp zarların en güçlüsü geri gelir
+            List<int> missing = MissingFaces();
+            int f = BrokenDice.Core.Loadout.StartingFaces;
+            foreach (int m in missing) f = Mathf.Max(f, m);
+            CreateDie(missing.Count > 0 ? f : BrokenDice.Core.Loadout.StartingFaces);
             Changed?.Invoke();
             return true;
         }
 
-        /// <summary>Maksimum zarı değiştirir (Dayanıklılık). İstenirse eksik zarlar doldurulur.</summary>
-        public void SetMaxDice(int value, bool fill)
-        {
-            maxDice = Mathf.Clamp(value, 1, AbsoluteMaxDice);
-            if (fill) while (dice.Count < maxDice) CreateDie();
-            Changed?.Invoke();
-        }
-
-        private void CreateDie()
+        private void CreateDie(int dieFaces)
         {
             if (diePrefab == null)
             {
@@ -283,7 +338,8 @@ namespace BrokenDice.Dice
             }
 
             ThrownDie die = Instantiate(diePrefab);
-            die.name = "Die_" + dice.Count;
+            die.name = "Die_d" + dieFaces;
+            die.Faces = dieFaces;
             die.Stow();
             dice.Add(die);
         }

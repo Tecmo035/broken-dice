@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ae568716dba1e2f4385b04fc4206f515, type: 3}
+  m_Name: Attack_Kus_Dalis
+  m_EditorClassIdentifier: Assembly-CSharp::BrokenDice.Enemies.ChargeAttack
+  minRange: 2
+  maxRange: 9
+  requiresLineOfSight: 0
+  windupTime: 0.75
+  recoverTime: 1
+  cooldown: 2.5
+  damage: 1
+  moveFactorDuringWindup: 0
+  swellAmount: 0
+  chargeDistance: 10
+  chargeSpeed: 20
+  hitRadius: 1.3
+  telegraphWidth: 1.3
+  aimLockAt: 0.7

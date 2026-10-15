@@ -77,10 +77,12 @@ namespace BrokenDice.Enemies
                     while (pendingSpawns > 0 || EnemyController.Active.Count > threshold) yield return null;
                 }
 
-                // Çağrılan yaratıklar dahil herkes ölene kadar bekle
-                while (pendingSpawns > 0 || EnemyController.Active.Count > 0) yield return null;
+                // Çağrılan ve bölünerek doğan yaratıklar dahil herkes ölene kadar bekle
+                while (pendingSpawns > 0 || SpawnWarning.Pending > 0 || EnemyController.Active.Count > 0) yield return null;
 
                 IsCleared = true;
+                // Son düşman ölünce kısa ağır çekim: oda bitirme anı ödül gibi hissedilsin
+                BrokenDice.Combat.SlowMotion.Play(0.2f, 0.7f);
                 Announce("TEMİZLENDİ");
                 Cleared?.Invoke();
 
@@ -108,6 +110,9 @@ namespace BrokenDice.Enemies
                 // Zorluk düşman sayısını artırabilir (kesirli kısım ihtimal olarak eklenir)
                 float scaled = entry.count * difficulty.enemyCountMultiplier;
                 int count = Mathf.Max(1, Mathf.FloorToInt(scaled) + (UnityEngine.Random.value < scaled % 1f ? 1 : 0));
+                // Boss sayısı zorlukla çoğalmaz
+                EnemyController template = entry.enemyPrefab.GetComponent<EnemyController>();
+                if (template != null && template.Definition != null && template.Definition.isBoss) count = Mathf.Max(1, entry.count);
 
                 for (int n = 0; n < count; n++)
                 {

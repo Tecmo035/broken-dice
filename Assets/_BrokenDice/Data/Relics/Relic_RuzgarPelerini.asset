@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 481f7f1853c2bd040ab9281d4835b24e, type: 3}
+  m_Name: Relic_RuzgarPelerini
+  m_EditorClassIdentifier: Assembly-CSharp::BrokenDice.Boons.RelicDefinition
+  displayName: "R\xFCzg\xE2r Pelerini"
+  description: "Dash bekleme s\xFCresi %15 k\u0131sal\u0131r."
+  flavor: "R\xFCzg\xE2r dahil de\u011Fil."
+  icon: {fileID: 0}
+  requiredStat: 2
+  requiredValue: 10
+  effects:
+  - type: 10
+    value: 0.15
+  isFacePower: 0
+  price: 180

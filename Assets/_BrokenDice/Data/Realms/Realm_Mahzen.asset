@@ -21,9 +21,18 @@ MonoBehaviour:
   - {fileID: 5309803604146677204, guid: 31266f65c05dd614898fdeec3f34e9e1, type: 3}
   - {fileID: 7511892045543730491, guid: 5af6702f13220b5448c76afd4f1d8311, type: 3}
   - {fileID: 6619455454311944870, guid: cc4f6efcaf4c3a04ab47d3c37550fde1, type: 3}
+  - {fileID: 8644633968157343346, guid: 9045ed1174b357142804c7316c178aac, type: 3}
+  - {fileID: 5234936405092333442, guid: 0b7d27d7ed9b8324fb2934d88235cebe, type: 3}
+  - {fileID: 8212911267542043470, guid: c6f2a6a4c9c526a429d1f5e5ecc13262, type: 3}
+  - {fileID: 1045507393333200917, guid: ee9cee823f13a2e408946eabba7faf7a, type: 3}
+  - {fileID: 12249903913985522, guid: 14e3b31d60da95a4e8d1be83dbd3ff68, type: 3}
+  - {fileID: 760546296065303371, guid: 2efc9171fc915e94e8afe84324db9fa7, type: 3}
+  - {fileID: 1504046375217014402, guid: 326084759c8346d4799e876d45ef33da, type: 3}
+  - {fileID: 1999060929589495000, guid: 58545ab502ac98549969c0ec7983ebe5, type: 3}
   eliteRooms:
   - {fileID: 4440118272974729300, guid: 8cb9e5f1fff6c47458c3c9f4b4cc2572, type: 3}
   bossArena: {fileID: 7755030583213134576, guid: cee4641fec6c2f94e9bbd8caf37869e4, type: 3}
+  facePower: {fileID: 11400000, guid: e29f39d271218e3419b404e975dc4d89, type: 2}
   dungeons:
   - {fileID: 11400000, guid: a0f8d011ee5503a46b0b026aa15071a9, type: 2}
   - {fileID: 11400000, guid: 93992d01df049fb41926d79b84301d12, type: 2}

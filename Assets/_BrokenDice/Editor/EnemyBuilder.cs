@@ -49,7 +49,7 @@ namespace BrokenDice.EditorTools
             EditorUtility.SetDirty(assets);
 
             Material projectileMat = DevArenaBuilder.GetOrCreateMaterial("GB_Mermi", new Color(0.9f, 0.35f, 0.15f), new Color(1f, 0.35f, 0.1f) * 1.2f);
-            EnemyProjectile chainBall = BuildProjectile("Projectile_ChainBall", projectileMat, 0.4f);
+            EnemyProjectile chainBall = BuildProjectile("Projectile_ChainBall", projectileMat, 0.56f);
 
             // ---- Saldırı verileri (sadece yoksa oluşturulur)
             MeleeAttack guardSwing = LoadOrCreate<MeleeAttack>(AttackDir + "/Attack_Gardiyan_Vurus.asset", a =>
@@ -63,7 +63,7 @@ namespace BrokenDice.EditorTools
             {
                 a.minRange = 2.5f; a.maxRange = 11f; a.requiresLineOfSight = true;
                 a.windupTime = 0.8f; a.recoverTime = 0.6f; a.cooldown = 2.2f;
-                a.projectileSpeed = 12f; a.telegraphLength = 13f; a.telegraphWidth = 0.7f; a.aimLockAt = 0.75f;
+                a.projectileSpeed = 14f; a.telegraphLength = 13f; a.telegraphWidth = 0.95f; a.aimLockAt = 0.75f;
             });
             chainThrow.projectilePrefab = chainBall; // prefab bağlantısı her seferinde tazelenir
             EditorUtility.SetDirty(chainThrow);
@@ -71,8 +71,8 @@ namespace BrokenDice.EditorTools
             GroundAreaAttack corpseBlast = LoadOrCreate<GroundAreaAttack>(AttackDir + "/Attack_Ceset_Patlama.asset", a =>
             {
                 a.minRange = 0f; a.maxRange = 1.8f;
-                a.windupTime = 1f; a.recoverTime = 0f; a.cooldown = 0f;
-                a.radius = 2.6f; a.centerOnSelf = true; a.killSelf = true;
+                a.windupTime = 0.7f; a.recoverTime = 0f; a.cooldown = 0f;
+                a.radius = 3.4f; a.centerOnSelf = true; a.killSelf = true;
                 a.swellAmount = 0.45f; a.impactShake = 0.45f;
             });
 
@@ -97,10 +97,45 @@ namespace BrokenDice.EditorTools
             EnemyDefinition corpse = LoadOrCreate<EnemyDefinition>(DataDir + "/Enemy_PatlayanCeset.asset", d =>
             {
                 d.displayName = "Patlayan Ceset";
-                d.maxHealth = 25; d.movement = EnemyMovementType.Chase; d.moveSpeed = 2.4f;
+                d.maxHealth = 25; d.movement = EnemyMovementType.Chase; d.moveSpeed = 6.6f;
+                d.speedRelativeToPlayer = 1.1f; // En hızlı düşman: oyuncudan %10 hızlı, dash ile kaçılır
                 d.minCurrency = 1; d.maxCurrency = 2;
             });
             SetAttacksIfEmpty(corpse, corpseBlast);
+
+            // Kalkanlı Gardiyan: önden zar sektirir, yavaş döner, saldırıdan sonra kalkanını indirir
+            MeleeAttack shieldBash = LoadOrCreate<MeleeAttack>(AttackDir + "/Attack_Kalkanli_Itis.asset", a =>
+            {
+                a.minRange = 0f; a.maxRange = 1.9f;
+                a.windupTime = 0.6f; a.recoverTime = 1.4f; a.cooldown = 0f;
+                a.moveFactorDuringWindup = 0.5f; a.hitReach = 2.6f;
+            });
+            EnemyDefinition shielded = LoadOrCreate<EnemyDefinition>(DataDir + "/Enemy_KalkanliGardiyan.asset", d =>
+            {
+                d.displayName = "Kalkanlı Gardiyan";
+                d.maxHealth = 55; d.movement = EnemyMovementType.Chase; d.moveSpeed = 2.8f;
+                d.turnSpeed = 160f; // Yavaş döner: yanına geçmek mümkün olsun
+                d.staggerResistance = 0.5f;
+                d.minCurrency = 2; d.maxCurrency = 4;
+            });
+            SetAttacksIfEmpty(shielded, shieldBash);
+
+            // Kemik Fare: küçük, hızlı, az canlı; sürü hâlinde gelir
+            MeleeAttack ratBite = LoadOrCreate<MeleeAttack>(AttackDir + "/Attack_Fare_Isirik.asset", a =>
+            {
+                a.minRange = 0f; a.maxRange = 1.2f;
+                a.windupTime = 0.35f; a.recoverTime = 0.7f; a.cooldown = 0f;
+                a.moveFactorDuringWindup = 0.6f; a.hitReach = 1.7f;
+            });
+            EnemyDefinition rat = LoadOrCreate<EnemyDefinition>(DataDir + "/Enemy_KemikFare.asset", d =>
+            {
+                d.displayName = "Kemik Fare";
+                d.maxHealth = 12; d.movement = EnemyMovementType.Chase; d.moveSpeed = 5.2f;
+                d.turnSpeed = 900f;
+                d.minCurrency = 0; d.maxCurrency = 1;
+                d.healthBarHeight = 1.3f;
+            });
+            SetAttacksIfEmpty(rat, ratBite);
 
             AssetDatabase.SaveAssets();
 
@@ -113,7 +148,274 @@ namespace BrokenDice.EditorTools
             GameObject prisonerPrefab = BuildEnemy("Enemy_ZincirliMahkum", prisoner, prisonerMat, eyeMaterial, new Vector3(0.75f, 1.05f, 0.75f), 0.4f, projectileMat);
             GameObject corpsePrefab = BuildEnemy("Enemy_PatlayanCeset", corpse, corpseMat, eyeMaterial, new Vector3(1.25f, 0.85f, 1.25f), 0.6f, null);
 
-            return new[] { guardPrefab, prisonerPrefab, corpsePrefab };
+            Material shieldedMat = DevArenaBuilder.GetOrCreateMaterial("GB_Dusman_Kalkanli", new Color(0.5f, 0.3f, 0.22f));
+            Material shieldMat = DevArenaBuilder.GetOrCreateMaterial("GB_Kalkan", new Color(0.6f, 0.55f, 0.45f));
+            Material ratMat = DevArenaBuilder.GetOrCreateMaterial("GB_Dusman_Fare", new Color(0.8f, 0.76f, 0.66f));
+
+            GameObject shieldedPrefab = BuildEnemy("Enemy_KalkanliGardiyan", shielded, shieldedMat, eyeMaterial, new Vector3(1f, 1.05f, 1f), 0.5f, null, root =>
+            {
+                // Agent dönüşü de yavaş olsun (yürürken de kalkanı hemen çeviremesin)
+                root.GetComponent<NavMeshAgent>().angularSpeed = 160f;
+                GameObject shield = Primitive(PrimitiveType.Cube, "Shield", root.transform, new Vector3(0f, 1.05f, 0.7f), new Vector3(1.5f, 1.7f, 0.18f), shieldMat);
+                ShieldBearer bearer = root.AddComponent<ShieldBearer>();
+                SerializedObject bs = new SerializedObject(bearer);
+                bs.FindProperty("shield").objectReferenceValue = shield.transform;
+                bs.ApplyModifiedPropertiesWithoutUndo();
+            });
+
+            GameObject ratPrefab = BuildEnemy("Enemy_KemikFare", rat, ratMat, eyeMaterial, new Vector3(0.45f, 0.35f, 0.7f), 0.3f, null, root =>
+            {
+                NavMeshAgent agent = root.GetComponent<NavMeshAgent>();
+                agent.stoppingDistance = 0.6f;
+                agent.angularSpeed = 900f;
+
+                // Vuruş alanı gövdeden uzun: zar 1,3 m yükseklikten uçtuğu için alçak fareye de değsin
+                // (görünmez; sadece zarın ve oyuncunun çarpışması için)
+                CapsuleCollider hitbox = root.GetComponent<CapsuleCollider>();
+                hitbox.radius = 0.45f;
+                hitbox.height = 2f;
+                hitbox.center = new Vector3(0f, 1f, 0f);
+            });
+
+            // Sıra önemli: 0 Gardiyan, 1 Mahkûm, 2 Ceset, 3 Kalkanlı, 4 Fare
+            return new[] { guardPrefab, prisonerPrefab, corpsePrefab, shieldedPrefab, ratPrefab };
+        }
+
+        // ------------------------------------------------------------------ Çürük Orman düşmanları
+
+        /// <summary>Çürük Orman'ın düşmanları. Sıra: 0 Mantar Kulu, 1 Diken Kuşu, 2 Bölünen Balçık, 3 Küçük Balçık, 4 Kök Sarmaşık.</summary>
+        public static GameObject[] BuildForest(Material eyeMaterial, out EnemyProjectile spore)
+        {
+            EnsureFolder(AttackDir);
+            EnsureFolder(EnemyPrefabDir);
+            EnsureFolder(Root + "/Data/Enemies/DeathEffects");
+
+            Material sporeMat = DevArenaBuilder.GetOrCreateMaterial("GB_Spor", new Color(0.55f, 0.8f, 0.3f), new Color(0.5f, 0.9f, 0.2f) * 1.2f);
+            spore = BuildProjectile("Projectile_Spore", sporeMat, 0.5f);
+
+            // ---- Saldırılar (sadece yoksa)
+            ProjectileAttack sporeFan = LoadOrCreate<ProjectileAttack>(AttackDir + "/Attack_Mantar_Spor.asset", a =>
+            {
+                a.minRange = 0f; a.maxRange = 13f; a.requiresLineOfSight = true;
+                a.windupTime = 0.9f; a.recoverTime = 0.6f; a.cooldown = 2.4f;
+                a.projectileSpeed = 10.5f; a.telegraphLength = 12f; a.telegraphWidth = 0.85f; a.aimLockAt = 0.7f;
+                a.count = 3; a.spreadAngle = 40f;
+            });
+            sporeFan.projectilePrefab = spore;
+            EditorUtility.SetDirty(sporeFan);
+
+            ChargeAttack dive = LoadOrCreate<ChargeAttack>(AttackDir + "/Attack_Kus_Dalis.asset", a =>
+            {
+                a.minRange = 2f; a.maxRange = 9f;
+                a.windupTime = 0.75f; a.recoverTime = 1f; a.cooldown = 2.5f;
+                a.chargeDistance = 10f; a.chargeSpeed = 20f; a.hitRadius = 1.3f; a.telegraphWidth = 1.3f;
+            });
+
+            MeleeAttack slimeHit = LoadOrCreate<MeleeAttack>(AttackDir + "/Attack_Balcik_Vurus.asset", a =>
+            {
+                a.minRange = 0f; a.maxRange = 1.5f;
+                a.windupTime = 0.5f; a.recoverTime = 1f; a.cooldown = 0f;
+                a.moveFactorDuringWindup = 0.3f; a.hitReach = 2.2f;
+            });
+
+            GroundAreaAttack rootGrab = LoadOrCreate<GroundAreaAttack>(AttackDir + "/Attack_Sarmasik_Kok.asset", a =>
+            {
+                a.minRange = 0f; a.maxRange = 9f;
+                a.windupTime = 0.9f; a.recoverTime = 0.8f; a.cooldown = 3f;
+                a.radius = 2.1f; a.centerOnSelf = false; a.followTargetUntil = 0.35f;
+                a.rootPlayerSeconds = 1f; a.impactShake = 0.2f;
+            });
+
+            // ---- Tanımlar (sadece yoksa)
+            EnemyDefinition mushroom = LoadOrCreate<EnemyDefinition>(DataDir + "/Enemy_MantarKulu.asset", d =>
+            {
+                d.displayName = "Mantar Kulu";
+                d.maxHealth = 45; d.movement = EnemyMovementType.Stationary; d.moveSpeed = 0f;
+                d.turnSpeed = 240f; d.staggerResistance = 1f;
+                d.minCurrency = 2; d.maxCurrency = 3; d.healthBarHeight = 2.6f;
+            });
+            SetAttacksIfEmpty(mushroom, sporeFan);
+
+            EnemyDefinition bird = LoadOrCreate<EnemyDefinition>(DataDir + "/Enemy_DikenKusu.asset", d =>
+            {
+                d.displayName = "Diken Kuşu";
+                d.maxHealth = 24; d.movement = EnemyMovementType.KeepDistance; d.moveSpeed = 4.6f;
+                d.preferredDistance = 7f; d.retreatDistance = 4f; d.leadChance = 0f;
+                d.minCurrency = 1; d.maxCurrency = 3; d.healthBarHeight = 2.2f;
+            });
+            SetAttacksIfEmpty(bird, dive);
+
+            EnemyDefinition smallSlime = LoadOrCreate<EnemyDefinition>(DataDir + "/Enemy_KucukBalcik.asset", d =>
+            {
+                d.displayName = "Küçük Balçık";
+                d.maxHealth = 14; d.movement = EnemyMovementType.Chase; d.moveSpeed = 3.4f;
+                d.minCurrency = 0; d.maxCurrency = 1; d.healthBarHeight = 1.4f;
+            });
+            SetAttacksIfEmpty(smallSlime, slimeHit);
+
+            EnemyDefinition slime = LoadOrCreate<EnemyDefinition>(DataDir + "/Enemy_BolunenBalcik.asset", d =>
+            {
+                d.displayName = "Bölünen Balçık";
+                d.maxHealth = 40; d.movement = EnemyMovementType.Chase; d.moveSpeed = 2.6f;
+                d.minCurrency = 1; d.maxCurrency = 2; d.healthBarHeight = 2f;
+            });
+            SetAttacksIfEmpty(slime, slimeHit);
+
+            EnemyDefinition vine = LoadOrCreate<EnemyDefinition>(DataDir + "/Enemy_KokSarmasik.asset", d =>
+            {
+                d.displayName = "Kök Sarmaşık";
+                d.maxHealth = 35; d.movement = EnemyMovementType.Stationary; d.moveSpeed = 0f;
+                d.turnSpeed = 360f; d.staggerResistance = 1f;
+                d.minCurrency = 1; d.maxCurrency = 3; d.healthBarHeight = 2.4f;
+            });
+            SetAttacksIfEmpty(vine, rootGrab);
+            AssetDatabase.SaveAssets();
+
+            // ---- Prefablar (gri kutu, her seferinde yenilenir)
+            Material mushroomMat = DevArenaBuilder.GetOrCreateMaterial("GB_Dusman_Mantar", new Color(0.62f, 0.45f, 0.62f));
+            Material capMat = DevArenaBuilder.GetOrCreateMaterial("GB_Mantar_Sapka", new Color(0.75f, 0.3f, 0.45f));
+            Material birdMat = DevArenaBuilder.GetOrCreateMaterial("GB_Dusman_Kus", new Color(0.35f, 0.42f, 0.3f));
+            Material slimeMat = DevArenaBuilder.GetOrCreateMaterial("GB_Dusman_Balcik", new Color(0.45f, 0.7f, 0.25f));
+            Material vineMat = DevArenaBuilder.GetOrCreateMaterial("GB_Dusman_Sarmasik", new Color(0.3f, 0.45f, 0.2f));
+
+            GameObject mushroomPrefab = BuildEnemy("Enemy_MantarKulu", mushroom, mushroomMat, eyeMaterial, new Vector3(0.9f, 0.9f, 0.9f), 0.5f, null, root =>
+            {
+                Primitive(PrimitiveType.Sphere, "Cap", root.transform, new Vector3(0f, 1.9f, 0f), new Vector3(1.9f, 0.8f, 1.9f), capMat);
+            });
+
+            GameObject birdPrefab = BuildEnemy("Enemy_DikenKusu", bird, birdMat, eyeMaterial, new Vector3(0.55f, 0.8f, 0.55f), 0.4f, null, root =>
+            {
+                Primitive(PrimitiveType.Cube, "Wings", root.transform, new Vector3(0f, 1.1f, 0f), new Vector3(1.8f, 0.08f, 0.5f), birdMat);
+                Primitive(PrimitiveType.Cube, "Beak", root.transform, new Vector3(0f, 1.25f, 0.45f), new Vector3(0.12f, 0.12f, 0.5f), eyeMaterial);
+            });
+
+            GameObject smallSlimePrefab = BuildEnemy("Enemy_KucukBalcik", smallSlime, slimeMat, eyeMaterial, new Vector3(0.55f, 0.4f, 0.55f), 0.35f, null, root =>
+            {
+                // Zar alçak düşmana da değsin (görünmez uzun vuruş alanı)
+                CapsuleCollider hitbox = root.GetComponent<CapsuleCollider>();
+                hitbox.radius = 0.45f; hitbox.height = 2f; hitbox.center = new Vector3(0f, 1f, 0f);
+            });
+
+            SplitOnDeath split = LoadOrCreate<SplitOnDeath>(Root + "/Data/Enemies/DeathEffects/Death_Balcik_Bolunme.asset", e => { e.count = 2; });
+            split.childPrefab = smallSlimePrefab;
+            EditorUtility.SetDirty(split);
+            if (slime.deathEffects == null || slime.deathEffects.Length == 0)
+            {
+                slime.deathEffects = new EnemyDeathEffect[] { split };
+                EditorUtility.SetDirty(slime);
+            }
+
+            GameObject slimePrefab = BuildEnemy("Enemy_BolunenBalcik", slime, slimeMat, eyeMaterial, new Vector3(1.1f, 0.75f, 1.1f), 0.6f, null);
+
+            GameObject vinePrefab = BuildEnemy("Enemy_KokSarmasik", vine, vineMat, eyeMaterial, new Vector3(0.6f, 1.1f, 0.6f), 0.45f, null, root =>
+            {
+                Primitive(PrimitiveType.Cube, "Thorns", root.transform, new Vector3(0f, 1.2f, 0f), new Vector3(1.3f, 0.15f, 1.3f), vineMat).transform.localRotation = Quaternion.Euler(0f, 45f, 0f);
+            });
+
+            AssetDatabase.SaveAssets();
+            return new[] { mushroomPrefab, birdPrefab, slimePrefab, smallSlimePrefab, vinePrefab };
+        }
+
+        /// <summary>Çürük Orman'ın bossu Çürük Cadı (veri sadece yoksa; prefab her seferinde yenilenir).</summary>
+        public static GameObject BuildWitch(GameObject minion, EnemyProjectile projectile, Material eyeMaterial)
+        {
+            EnemyDefinition def = LoadOrCreate<EnemyDefinition>(DataDir + "/Boss_CurukCadi.asset", d =>
+            {
+                d.displayName = "Çürük Cadı";
+                d.isBoss = true;
+                d.bossSubtitle = "Çürüyüp yeniden büyüyen";
+                d.maxHealth = 700; d.movement = EnemyMovementType.KeepDistance; d.moveSpeed = 3.6f;
+                d.staggerResistance = 1f;
+                d.minCurrency = 20; d.maxCurrency = 30;
+                d.healthBarHeight = 3.6f;
+            });
+
+            Material bodyMat = DevArenaBuilder.GetOrCreateMaterial("GB_Boss_Cadi", new Color(0.3f, 0.36f, 0.22f));
+            Material hatMat = DevArenaBuilder.GetOrCreateMaterial("GB_Boss_Cadi_Sapka", new Color(0.18f, 0.14f, 0.2f));
+
+            GameObject prefab = BuildEnemy("Boss_CurukCadi", def, bodyMat, eyeMaterial, new Vector3(1f, 1.3f, 1f), 0.6f, null, root =>
+            {
+                Primitive(PrimitiveType.Cylinder, "HatBrim", root.transform, new Vector3(0f, 2.65f, 0f), new Vector3(1.6f, 0.05f, 1.6f), hatMat);
+                Primitive(PrimitiveType.Capsule, "HatTop", root.transform, new Vector3(0f, 3.15f, 0f), new Vector3(0.6f, 0.6f, 0.6f), hatMat);
+                NavMeshAgent agent = root.GetComponent<NavMeshAgent>();
+                agent.stoppingDistance = 0.5f;
+                WitchBoss brain = root.AddComponent<WitchBoss>();
+                SerializedObject bs = new SerializedObject(brain);
+                bs.FindProperty("projectilePrefab").objectReferenceValue = projectile;
+                bs.FindProperty("minionPrefab").objectReferenceValue = minion;
+                bs.ApplyModifiedPropertiesWithoutUndo();
+            });
+            return prefab;
+        }
+
+        // ------------------------------------------------------------------ Boss: Zindan Bekçisi
+
+        /// <summary>
+        /// Mahzen'in bossu Zindan Bekçisi'ni kurar (veri dosyası sadece yoksa oluşturulur, prefab her seferinde yenilenir).
+        /// minion: 2. aşamada çağırdığı düşman (İskelet Gardiyan).
+        /// </summary>
+        public static GameObject BuildWarden(GameObject minion, Material eyeMaterial)
+        {
+            EnsureFolder(EnemyPrefabDir);
+
+            EnemyDefinition def = LoadOrCreate<EnemyDefinition>(DataDir + "/Boss_ZindanBekcisi.asset", d =>
+            {
+                d.displayName = "Zindan Bekçisi";
+                d.isBoss = true;
+                d.bossSubtitle = "Nöbetini bırakmayan";
+                d.maxHealth = 800; d.movement = EnemyMovementType.Chase; d.moveSpeed = 2.8f;
+                d.staggerResistance = 1f; // Boss sendelemez ve kritik vuruşla bölünmez
+                d.minCurrency = 20; d.maxCurrency = 30;
+                d.healthBarHeight = 4.2f;
+            });
+
+            Material bodyMat = DevArenaBuilder.GetOrCreateMaterial("GB_Boss_Bekci", new Color(0.32f, 0.33f, 0.36f));
+            Material shieldMat = DevArenaBuilder.GetOrCreateMaterial("GB_Boss_Kalkan", new Color(0.55f, 0.5f, 0.42f));
+            Material chainMat = DevArenaBuilder.GetOrCreateMaterial("GB_Boss_Zincir", new Color(0.2f, 0.2f, 0.22f));
+
+            Vector3 bodyScale = new Vector3(1.6f, 1.5f, 1.6f);
+            const float radius = 1f;
+
+            GameObject root = new GameObject("Boss_ZindanBekcisi");
+            NavMeshAgent agent = root.AddComponent<NavMeshAgent>();
+            agent.radius = radius;
+            agent.height = 2f * bodyScale.y;
+            agent.baseOffset = 0f;
+            agent.stoppingDistance = 1.5f;
+            agent.acceleration = 30f;
+            agent.angularSpeed = 360f;
+
+            CapsuleCollider col = root.AddComponent<CapsuleCollider>();
+            col.center = new Vector3(0f, bodyScale.y, 0f);
+            col.height = 2f * bodyScale.y;
+            col.radius = radius;
+
+            root.AddComponent<Health>();
+
+            GameObject body = Primitive(PrimitiveType.Capsule, "Body", root.transform, new Vector3(0f, bodyScale.y, 0f), bodyScale, bodyMat);
+            Primitive(PrimitiveType.Cube, "Eyes", root.transform, new Vector3(0f, bodyScale.y * 1.6f, radius * 0.8f), new Vector3(0.9f, 0.14f, 0.14f), eyeMaterial);
+            // Omzunda zincir yumağı (silüetten tanınsın)
+            Primitive(PrimitiveType.Sphere, "ChainCoil", root.transform, new Vector3(radius + 0.2f, bodyScale.y * 1.3f, 0f), Vector3.one * 0.8f, chainMat);
+
+            // Önündeki büyük kalkan (sadece görsel; sektirme açıya göre hesaplanır)
+            GameObject shield = Primitive(PrimitiveType.Cube, "Shield", root.transform, new Vector3(0f, bodyScale.y, radius + 0.35f), new Vector3(2.2f, 2.4f, 0.25f), shieldMat);
+
+            EnemyController controller = root.AddComponent<EnemyController>();
+            SerializedObject so = new SerializedObject(controller);
+            so.FindProperty("definition").objectReferenceValue = def;
+            SerializedProperty renderers = so.FindProperty("bodyRenderers");
+            renderers.arraySize = 1;
+            renderers.GetArrayElementAtIndex(0).objectReferenceValue = body.GetComponent<Renderer>();
+            so.FindProperty("visualRoot").objectReferenceValue = body.transform;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            WardenBoss brain = root.AddComponent<WardenBoss>();
+            SerializedObject bs = new SerializedObject(brain);
+            bs.FindProperty("shield").objectReferenceValue = shield.transform;
+            bs.FindProperty("minionPrefab").objectReferenceValue = minion;
+            bs.ApplyModifiedPropertiesWithoutUndo();
+
+            return Save(root, EnemyPrefabDir + "/Boss_ZindanBekcisi.prefab");
         }
 
         // ------------------------------------------------------------------ Elit havuzu ve test karşılaşması
@@ -186,7 +488,8 @@ namespace BrokenDice.EditorTools
 
         // ------------------------------------------------------------------ Prefab kurucular
 
-        private static GameObject BuildEnemy(string name, EnemyDefinition definition, Material bodyMat, Material eyeMat, Vector3 bodyScale, float radius, Material propMat)
+        private static GameObject BuildEnemy(string name, EnemyDefinition definition, Material bodyMat, Material eyeMat, Vector3 bodyScale, float radius, Material propMat,
+            System.Action<GameObject> customize = null)
         {
             GameObject root = new GameObject(name);
 
@@ -223,6 +526,7 @@ namespace BrokenDice.EditorTools
             so.FindProperty("visualRoot").objectReferenceValue = body.transform;
             so.ApplyModifiedPropertiesWithoutUndo();
 
+            customize?.Invoke(root);
             return Save(root, EnemyPrefabDir + "/" + name + ".prefab");
         }
 

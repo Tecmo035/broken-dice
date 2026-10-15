@@ -91,6 +91,48 @@ MonoBehaviour:
     preserveAspect: 1
     fallbackColor: {r: 0.95, g: 0.76, b: 0.31, a: 1}
     roundedFallback: 1
+  - key: 50
+    sprite: {fileID: 0}
+    spriteTint: {r: 1, g: 1, b: 1, a: 1}
+    spriteType: 0
+    preserveAspect: 1
+    fallbackColor: {r: 0.09, g: 0.08, b: 0.11, a: 0.96}
+    roundedFallback: 1
+  - key: 51
+    sprite: {fileID: 0}
+    spriteTint: {r: 1, g: 1, b: 1, a: 1}
+    spriteType: 0
+    preserveAspect: 1
+    fallbackColor: {r: 0.06, g: 0.055, b: 0.07, a: 0.9}
+    roundedFallback: 1
+  - key: 52
+    sprite: {fileID: 0}
+    spriteTint: {r: 1, g: 1, b: 1, a: 1}
+    spriteType: 0
+    preserveAspect: 1
+    fallbackColor: {r: 0.95, g: 0.76, b: 0.31, a: 1}
+    roundedFallback: 1
+  - key: 53
+    sprite: {fileID: 0}
+    spriteTint: {r: 1, g: 1, b: 1, a: 1}
+    spriteType: 0
+    preserveAspect: 1
+    fallbackColor: {r: 1, g: 1, b: 1, a: 1}
+    roundedFallback: 1
+  - key: 54
+    sprite: {fileID: 0}
+    spriteTint: {r: 1, g: 1, b: 1, a: 1}
+    spriteType: 0
+    preserveAspect: 1
+    fallbackColor: {r: 0, g: 0, b: 0, a: 0.5}
+    roundedFallback: 1
+  - key: 55
+    sprite: {fileID: 0}
+    spriteTint: {r: 1, g: 1, b: 1, a: 1}
+    spriteType: 0
+    preserveAspect: 1
+    fallbackColor: {r: 0.02, g: 0.015, b: 0.03, a: 0.82}
+    roundedFallback: 0
   texts:
   - key: 10
     font: {fileID: 0}
@@ -154,4 +196,53 @@ MonoBehaviour:
     fontSize: 20
     fontStyle: 1
     outlineWidth: 0.2
+    outlineColor: {r: 0, g: 0, b: 0, a: 1}
+  - key: 40
+    font: {fileID: 0}
+    color: {r: 0.96, g: 0.9, b: 0.74, a: 1}
+    fontSize: 30
+    fontStyle: 1
+    outlineWidth: 0
+    outlineColor: {r: 0, g: 0, b: 0, a: 1}
+  - key: 41
+    font: {fileID: 0}
+    color: {r: 0.85, g: 0.82, b: 0.76, a: 1}
+    fontSize: 22
+    fontStyle: 0
+    outlineWidth: 0
+    outlineColor: {r: 0, g: 0, b: 0, a: 1}
+  - key: 42
+    font: {fileID: 0}
+    color: {r: 0.62, g: 0.58, b: 0.5, a: 1}
+    fontSize: 18
+    fontStyle: 1
+    outlineWidth: 0
+    outlineColor: {r: 0, g: 0, b: 0, a: 1}
+  - key: 43
+    font: {fileID: 0}
+    color: {r: 0.6, g: 0.56, b: 0.5, a: 1}
+    fontSize: 18
+    fontStyle: 2
+    outlineWidth: 0
+    outlineColor: {r: 0, g: 0, b: 0, a: 1}
+  - key: 44
+    font: {fileID: 0}
+    color: {r: 0.95, g: 0.76, b: 0.31, a: 1}
+    fontSize: 56
+    fontStyle: 1
+    outlineWidth: 0
+    outlineColor: {r: 0, g: 0, b: 0, a: 1}
+  - key: 45
+    font: {fileID: 0}
+    color: {r: 0.8, g: 0.75, b: 0.66, a: 1}
+    fontSize: 24
+    fontStyle: 0
+    outlineWidth: 0
+    outlineColor: {r: 0, g: 0, b: 0, a: 1}
+  - key: 46
+    font: {fileID: 0}
+    color: {r: 0.08, g: 0.06, b: 0.04, a: 1}
+    fontSize: 24
+    fontStyle: 1
+    outlineWidth: 0
     outlineColor: {r: 0, g: 0, b: 0, a: 1}

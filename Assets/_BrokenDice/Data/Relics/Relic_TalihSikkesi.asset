@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 481f7f1853c2bd040ab9281d4835b24e, type: 3}
+  m_Name: Relic_TalihSikkesi
+  m_EditorClassIdentifier: Assembly-CSharp::BrokenDice.Boons.RelicDefinition
+  displayName: Talih Sikkesi
+  description: "K\u0131r\u0131nt\u0131lar %20, hasar %5 artar."
+  flavor: 
+  icon: {fileID: 0}
+  requiredStat: 0
+  requiredValue: 0
+  effects:
+  - type: 11
+    value: 0.2
+  - type: 0
+    value: 0.05
+  isFacePower: 0
+  price: 250

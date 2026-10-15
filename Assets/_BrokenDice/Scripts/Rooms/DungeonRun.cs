@@ -20,7 +20,8 @@ namespace BrokenDice.Rooms
     /// </summary>
     public class DungeonRun : MonoBehaviour
     {
-        [SerializeField, Tooltip("Sığınak'tan seçim yapılmadıysa oynanacak zindan (test için).")] private DungeonDefinition defaultDungeon;
+        [SerializeField, Tooltip("Sığınak'tan seçim yapılmadıysa oynanacak zindan numarası (1 = Dünya 1'in ilk zindanı, 5 = ilk boss, 6 = Dünya 2...).")] private int testDungeonNumber = 1;
+        [SerializeField, Tooltip("İsteğe bağlı: elle hazırlanmış bir zindan dosyası. Doluysa numara yerine bu oynanır.")] private DungeonDefinition defaultDungeon;
         [SerializeField] private float fadeTime = 0.35f;
         [SerializeField, Tooltip("Sığınak sahnesinin adı. Build Settings'te yoksa zindan sıradaki zindanla baştan başlar.")] private string sanctuarySceneName = "Sanctuary";
 
@@ -44,20 +45,25 @@ namespace BrokenDice.Rooms
 
         private void OnDestroy()
         {
+            // Koşu yarıda bırakıldıysa (menüden çıkış) günlüğe yazılır
+            RunStats.EndRun("Bırakıldı");
             if (Current == this) Current = null;
             DifficultySettings.Current = DifficultySettings.Default;
         }
 
         private IEnumerator Start()
         {
-            Dungeon = DungeonSession.Selected != null ? DungeonSession.Selected : defaultDungeon;
+            Dungeon = DungeonSession.Selected != null ? DungeonSession.Selected
+                    : defaultDungeon != null ? defaultDungeon
+                    : WorldGenerator.CreateDungeon(testDungeonNumber);
             if (Dungeon == null || Dungeon.realm == null)
             {
-                Debug.LogError("[Broken Dice] DungeonRun: Zindan ya da diyarı atanmamış.", this);
+                Debug.LogError("[Broken Dice] DungeonRun: Zindan üretilemedi. Resources/Dungeons/WorldCatalog dosyasında tema var mı?", this);
                 yield break;
             }
             DungeonSession.Selected = Dungeon;
             DifficultySettings.Current = Dungeon.ToDifficulty();
+            RunStats.StartRun(Dungeon.number, Dungeon.displayName);
 
             PlanRun();
 
@@ -77,15 +83,14 @@ namespace BrokenDice.Rooms
         {
             RealmDefinition realm = Dungeon.realm;
 
+            // Oda sayısı her bölümde aynı kurala uyar; boss bölümünde son oda kesinlikle boss arenasıdır
+            TotalRooms = Random.Range(Mathf.Max(2, Dungeon.MinRooms), Mathf.Max(Dungeon.MinRooms, Dungeon.MaxRooms) + 1);
             if (Dungeon.isBossDungeon)
             {
-                int approach = Random.Range(Dungeon.bossApproachRooms.x, Dungeon.bossApproachRooms.y + 1);
-                TotalRooms = Mathf.Max(1, approach) + 1;
                 finalRoom = realm.bossArena;
             }
             else
             {
-                TotalRooms = Random.Range(Mathf.Max(2, Dungeon.MinRooms), Mathf.Max(Dungeon.MinRooms, Dungeon.MaxRooms) + 1);
                 finalRoom = realm.eliteRooms != null && realm.eliteRooms.Length > 0
                     ? realm.eliteRooms[Random.Range(0, realm.eliteRooms.Length)]
                     : null;
@@ -102,6 +107,8 @@ namespace BrokenDice.Rooms
             PlayerRoot player = PlayerRoot.Instance;
             RoomAssets assets = RoomAssets.Instance;
             if (player == null) return;
+
+            RunStats.RoomCleared();
 
             // Oda bitince yerde kalan çatlak zarlar otomatik toplanır, sonra +1 zar verilir
             player.Dice.ClearCracked(true);
@@ -133,7 +140,7 @@ namespace BrokenDice.Rooms
             if (RoomNumber >= TotalRooms - 1)
             {
                 // Son odadan önce tek kapı açılır: elit oda ya da boss arenası
-                exits[0].Open(Dungeon.isBossDungeon ? ExitKind.Boss : ExitKind.Elite, Dungeon.isBossDungeon ? RoomReward.None : RoomReward.Boon, OnExitPassed);
+                exits[0].Open(Dungeon.isBossDungeon ? ExitKind.Boss : ExitKind.Elite, Dungeon.isBossDungeon ? RoomReward.None : RoomReward.Currency, OnExitPassed);
                 return;
             }
 
@@ -229,13 +236,25 @@ namespace BrokenDice.Rooms
             {
                 yield return new WaitForSeconds(0.8f);
                 string realmName = Dungeon.realm != null ? Dungeon.realm.displayName.ToUpperInvariant() : "";
-                DamageNumbers.Show(textPos + Vector3.down * 1.2f, $"PARÇA ALINDI: {realmName}", UITextKey.EliteLabel, 1.6f, 30f);
+                DamageNumbers.Show(textPos + Vector3.down * 1.2f, $"YÜZ GERİ ALINDI: {realmName}", UITextKey.EliteLabel, 1.6f, 30f);
+
+                // Temanın kalıcı gücü kazanılır
+                if (Dungeon.realm != null && Dungeon.realm.facePower != null && GameProgress.AddFacePower(Dungeon.realm.facePower))
+                {
+                    yield return new WaitForSeconds(0.8f);
+                    DamageNumbers.Show(textPos + Vector3.down * 1.8f, $"KALICI GÜÇ: {Dungeon.realm.facePower.displayName}", UITextKey.DieResult, 1.4f, 30f);
+                }
             }
 
+            RunStats.EndRun("Tamamlandı");
+            yield return new WaitForSeconds(0.6f);
+            DamageNumbers.Show(textPos + Vector3.down * 2.4f, RunStats.Summary(), UITextKey.Hint, 1f, 25f);
+            SaveSystem.Save();
             yield return new WaitForSeconds(2f);
             yield return ScreenFader.FadeOut(0.6f);
+            GamePause.Clear();
 
-            // Sığınak'a dön. Sığınak (Aşama 9) yoksa: sıradaki zindan doğrudan başlar
+            // Sığınak'a dön. Sığınak sahnesi yoksa: sıradaki zindan doğrudan başlar
             if (Application.CanStreamedLevelBeLoaded(sanctuarySceneName))
             {
                 DungeonSession.Selected = null;
@@ -243,7 +262,9 @@ namespace BrokenDice.Rooms
             }
             else
             {
-                if (Dungeon.next != null) DungeonSession.Selected = Dungeon.next;
+                // Sıradaki zindan: elle bağlanmışsa o, yoksa sonsuz üreticiden bir sonraki numara
+                DungeonDefinition next = Dungeon.next != null ? Dungeon.next : WorldGenerator.CreateDungeon(Dungeon.number + 1);
+                if (next != null) DungeonSession.Selected = next;
                 Scene scene = SceneManager.GetActiveScene();
                 if (scene.buildIndex >= 0) SceneManager.LoadScene(scene.buildIndex);
                 else SceneManager.LoadScene(scene.name);

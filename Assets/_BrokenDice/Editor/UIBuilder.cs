@@ -21,13 +21,15 @@ namespace BrokenDice.EditorTools
     {
         private const string Root = "Assets/_BrokenDice";
         public const string ThemePath = Root + "/Resources/UI/UITheme.asset";
-        private const string UIPrefabDir = Root + "/Prefabs/UI";
+        internal const string UIPrefabDir = Root + "/Prefabs/UI";
         private const string ArtDir = Root + "/Art/UI";
         public const string HudPrefabPath = UIPrefabDir + "/GameHUD.prefab";
         private const string DiceIconPath = UIPrefabDir + "/DiceIcon.prefab";
         private const string DamageNumberPath = UIPrefabDir + "/DamageNumber.prefab";
         private const string EnemyBarPath = UIPrefabDir + "/EnemyHealthBar.prefab";
         private const string EliteLabelPath = UIPrefabDir + "/EliteLabel.prefab";
+        internal const string BoonCardPath = UIPrefabDir + "/BoonCard.prefab";
+        private const string BoonSlotPath = UIPrefabDir + "/BoonSlot.prefab";
 
         // ------------------------------------------------------------------ Menüler
 
@@ -109,6 +111,21 @@ namespace BrokenDice.EditorTools
             theme.AddIfMissing(Txt(UITextKey.Hint, new Color(0.62f, 0.58f, 0.5f), 26f, FontStyles.Normal, 0f, Color.black));
             theme.AddIfMissing(Txt(UITextKey.EliteLabel, new Color(0.85f, 0.6f, 1f), 20f, FontStyles.Bold, 0.2f, Color.black));
 
+            // Lütuf ekranı ve yuvaları
+            theme.AddIfMissing(Img(UIImageKey.BoonCard, new Color(0.09f, 0.08f, 0.11f, 0.96f), true));
+            theme.AddIfMissing(Img(UIImageKey.BoonCardLocked, new Color(0.06f, 0.055f, 0.07f, 0.9f), true));
+            theme.AddIfMissing(Img(UIImageKey.CardHighlight, gold, true));
+            theme.AddIfMissing(Img(UIImageKey.BoonIconFallback, Color.white, true));
+            theme.AddIfMissing(Img(UIImageKey.BoonSlot, new Color(0f, 0f, 0f, 0.5f), true));
+            theme.AddIfMissing(Img(UIImageKey.ScreenDim, new Color(0.02f, 0.015f, 0.03f, 0.82f), false));
+            theme.AddIfMissing(Txt(UITextKey.BoonTitle, new Color(0.96f, 0.9f, 0.74f), 30f, FontStyles.Bold, 0f, Color.black));
+            theme.AddIfMissing(Txt(UITextKey.BoonBody, new Color(0.85f, 0.82f, 0.76f), 22f, FontStyles.Normal, 0f, Color.black));
+            theme.AddIfMissing(Txt(UITextKey.BoonRequirement, new Color(0.62f, 0.58f, 0.5f), 18f, FontStyles.Bold, 0f, Color.black));
+            theme.AddIfMissing(Txt(UITextKey.BoonFlavor, new Color(0.6f, 0.56f, 0.5f), 18f, FontStyles.Italic, 0f, Color.black));
+            theme.AddIfMissing(Txt(UITextKey.ScreenTitle, gold, 56f, FontStyles.Bold, 0f, Color.black));
+            theme.AddIfMissing(Txt(UITextKey.Prompt, new Color(0.8f, 0.75f, 0.66f), 24f, FontStyles.Normal, 0f, Color.black));
+            theme.AddIfMissing(Txt(UITextKey.SlotLetter, new Color(0.08f, 0.06f, 0.04f), 24f, FontStyles.Bold, 0f, Color.black));
+
             EditorUtility.SetDirty(theme);
             AssetDatabase.SaveAssets();
             return theme;
@@ -136,18 +153,49 @@ namespace BrokenDice.EditorTools
             DamageNumberView damageNumber = LoadOrBuild(DamageNumberPath, overwrite, BuildDamageNumber).GetComponent<DamageNumberView>();
             EnemyHealthBarView enemyBar = LoadOrBuild(EnemyBarPath, overwrite, BuildEnemyBar).GetComponent<EnemyHealthBarView>();
             EliteLabelView eliteLabel = LoadOrBuild(EliteLabelPath, overwrite, BuildEliteLabel).GetComponent<EliteLabelView>();
+            BoonCardView boonCard = LoadOrBuild(BoonCardPath, overwrite, BuildBoonCard).GetComponent<BoonCardView>();
+            RectTransform boonSlot = (RectTransform)LoadOrBuild(BoonSlotPath, overwrite, BuildBoonSlot).transform;
 
             LoadOrBuild(HudPrefabPath, overwrite, () => BuildHud(diceIcon, damageNumber, enemyBar));
 
             // Eski HUD prefabında sonradan eklenen bağlantılar boşsa doldurulur (yerleşim değişiklikleri korunur)
-            PatchHud(eliteLabel);
+            PatchHud(eliteLabel, boonCard, boonSlot);
             return AssetDatabase.LoadAssetAtPath<GameObject>(HudPrefabPath);
         }
 
-        private static void PatchHud(EliteLabelView eliteLabel)
+        private static void PatchHud(EliteLabelView eliteLabel, BoonCardView boonCard, RectTransform boonSlot)
         {
             GameObject root = PrefabUtility.LoadPrefabContents(HudPrefabPath);
             bool changed = false;
+
+            // Lütuf seçim ekranı yoksa eklenir (ölüm ekranının altında kalır)
+            if (root.GetComponentInChildren<BoonChoiceScreen>(true) == null)
+            {
+                GameObject screen = BuildBoonScreen(root.transform, boonCard);
+                DeathScreen death = root.GetComponentInChildren<DeathScreen>(true);
+                if (death != null) screen.transform.SetSiblingIndex(death.transform.GetSiblingIndex());
+                changed = true;
+            }
+
+            // Sol alttaki Lütuf yuvaları yoksa eklenir
+            if (root.GetComponentInChildren<BoonSlotsHUD>(true) == null)
+            {
+                Transform holder = root.transform.Find("BuffSlots_Asama7");
+                GameObject slots = holder != null ? holder.gameObject : UIObject("BoonSlots", root.transform);
+                slots.name = "BoonSlots";
+                Corner(slots, new Vector2(0f, 0f), new Vector2(32f, 32f));
+                HorizontalLayoutGroup row = slots.GetComponent<HorizontalLayoutGroup>();
+                if (row == null) row = slots.AddComponent<HorizontalLayoutGroup>();
+                row.spacing = 8f;
+                row.childAlignment = TextAnchor.LowerLeft;
+                row.childControlWidth = row.childControlHeight = true;
+                row.childForceExpandWidth = row.childForceExpandHeight = false;
+                if (slots.GetComponent<ContentSizeFitter>() == null) Fit(slots);
+                BoonSlotsHUD hud = slots.AddComponent<BoonSlotsHUD>();
+                Wire(hud, "slotPrefab", boonSlot);
+                Wire(hud, "container", slots.transform);
+                changed = true;
+            }
 
             EnemyHealthBars bars = root.GetComponentInChildren<EnemyHealthBars>(true);
             if (bars != null)
@@ -166,6 +214,171 @@ namespace BrokenDice.EditorTools
             PrefabUtility.UnloadPrefabContents(root);
         }
 
+        private static GameObject BuildBoonCard()
+        {
+            GameObject root = UIObject("BoonCard", null);
+            Size(root, 300f, 400f);
+            Image hit = root.AddComponent<Image>();
+            hit.color = new Color(0f, 0f, 0f, 0f); // Fare olayları için görünmez yüzey
+            LayoutElement le = root.AddComponent<LayoutElement>();
+            le.preferredWidth = 300f;
+            le.preferredHeight = 400f;
+
+            GameObject body = UIObject("Body", root.transform);
+            Stretch(body, 0f);
+
+            GameObject frame = UIObject("Frame", body.transform);
+            Stretch(frame, -7f);
+            ThemedImage frameImage = Themed(frame, UIImageKey.CardHighlight);
+            frame.SetActive(false);
+
+            GameObject bg = UIObject("Background", body.transform);
+            Stretch(bg, 0f);
+            ThemedImage bgImage = Themed(bg, UIImageKey.BoonCard);
+
+            GameObject stripe = UIObject("StatStripe", body.transform);
+            TopBand(stripe, 6f, 8f, 10f);
+            Image stripeImage = stripe.AddComponent<Image>();
+            stripeImage.raycastTarget = false;
+
+            GameObject icon = UIObject("Icon", body.transform);
+            RectTransform iconRt = (RectTransform)icon.transform;
+            iconRt.anchorMin = iconRt.anchorMax = new Vector2(0.5f, 1f);
+            iconRt.pivot = new Vector2(0.5f, 0.5f);
+            iconRt.anchoredPosition = new Vector2(0f, -62f);
+            iconRt.sizeDelta = new Vector2(72f, 72f);
+            ThemedImage iconImage = Themed(icon, UIImageKey.BoonIconFallback);
+
+            TMP_Text title = Text(UIObject("Title", body.transform), UITextKey.BoonTitle, "Lütuf");
+            TopBand(title.gameObject, 108f, 42f, 16f);
+            title.textWrappingMode = TextWrappingModes.Normal;
+
+            TMP_Text req = Text(UIObject("Requirement", body.transform), UITextKey.BoonRequirement, "Şart: Güç 10");
+            TopBand(req.gameObject, 152f, 28f, 16f);
+
+            TMP_Text desc = Text(UIObject("Description", body.transform), UITextKey.BoonBody, "Etki açıklaması");
+            RectTransform descRt = (RectTransform)desc.transform;
+            descRt.anchorMin = Vector2.zero;
+            descRt.anchorMax = Vector2.one;
+            descRt.offsetMin = new Vector2(18f, 74f);
+            descRt.offsetMax = new Vector2(-18f, -188f);
+            desc.alignment = TextAlignmentOptions.Top;
+            desc.textWrappingMode = TextWrappingModes.Normal;
+
+            TMP_Text flavor = Text(UIObject("Flavor", body.transform), UITextKey.BoonFlavor, "");
+            BottomBand(flavor.gameObject, 40f, 34f, 16f);
+            flavor.textWrappingMode = TextWrappingModes.Normal;
+
+            TMP_Text key = Text(UIObject("KeyHint", body.transform), UITextKey.Prompt, "[1]");
+            BottomBand(key.gameObject, 8f, 30f, 16f);
+
+            GameObject flash = UIObject("Flash", body.transform);
+            Stretch(flash, 0f);
+            Image flashImage = flash.AddComponent<Image>();
+            flashImage.color = new Color(1f, 1f, 1f, 0f);
+            flashImage.raycastTarget = false;
+
+            BoonCardView view = root.AddComponent<BoonCardView>();
+            Wire(view, "background", bgImage);
+            Wire(view, "highlightFrame", frameImage);
+            Wire(view, "statStripe", stripeImage);
+            Wire(view, "icon", iconImage.Image);
+            Wire(view, "title", title);
+            Wire(view, "requirement", req);
+            Wire(view, "description", desc);
+            Wire(view, "flavor", flavor);
+            Wire(view, "keyHint", key);
+            Wire(view, "flash", flashImage);
+            Wire(view, "layout", le);
+            Wire(view, "body", body.transform);
+            SerializedObject so = new SerializedObject(view);
+            so.FindProperty("compactSize").vector2Value = new Vector2(200f, 225f);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return root;
+        }
+
+        private static GameObject BuildBoonSlot()
+        {
+            GameObject root = UIObject("BoonSlot", null);
+            Size(root, 56f, 56f);
+            Themed(root, UIImageKey.BoonSlot);
+            LayoutElement le = root.AddComponent<LayoutElement>();
+            le.preferredWidth = le.preferredHeight = 56f;
+
+            GameObject icon = UIObject("Icon", root.transform);
+            Stretch(icon, 6f);
+            Themed(icon, UIImageKey.BoonIconFallback);
+            icon.SetActive(false);
+
+            GameObject letter = UIObject("Letter", root.transform);
+            Stretch(letter, 0f);
+            Text(letter, UITextKey.SlotLetter, "L");
+            letter.SetActive(false);
+            return root;
+        }
+
+        private static GameObject BuildBoonScreen(Transform parent, BoonCardView cardPrefab)
+        {
+            GameObject screen = UIObject("BoonChoiceScreen", parent);
+            Stretch(screen, 0f);
+            ThemedImage dim = Themed(screen, UIImageKey.ScreenDim);
+            dim.Image.raycastTarget = true; // Arkadaki tıklamaları engeller
+            screen.AddComponent<CanvasGroup>();
+
+            TMP_Text title = Text(UIObject("Title", screen.transform), UITextKey.ScreenTitle, "LÜTUF SEÇ");
+            MiddleBand(title.gameObject, 290f, 360f);
+
+            GameObject row = UIObject("CardRow", screen.transform);
+            RectTransform rowRt = (RectTransform)row.transform;
+            rowRt.anchorMin = rowRt.anchorMax = new Vector2(0.5f, 0.5f);
+            rowRt.sizeDelta = new Vector2(1880f, 460f);
+            HorizontalLayoutGroup layout = row.AddComponent<HorizontalLayoutGroup>();
+            layout.childAlignment = TextAnchor.MiddleCenter;
+            layout.spacing = 28f;
+            layout.childControlWidth = layout.childControlHeight = true;
+            layout.childForceExpandWidth = layout.childForceExpandHeight = false;
+
+            TMP_Text prompt = Text(UIObject("Prompt", screen.transform), UITextKey.Prompt, "");
+            MiddleBand(prompt.gameObject, -330f, -280f);
+
+            BoonChoiceScreen component = screen.AddComponent<BoonChoiceScreen>();
+            Wire(component, "cardPrefab", cardPrefab);
+            Wire(component, "cardRow", row.transform);
+            Wire(component, "titleText", title);
+            Wire(component, "promptText", prompt);
+            return screen;
+        }
+
+        /// <summary>Üstten verilen uzaklıkta, verilen yükseklikte yatay şerit.</summary>
+        internal static void TopBand(GameObject go, float fromTop, float height, float side)
+        {
+            RectTransform rt = (RectTransform)go.transform;
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(1f, 1f);
+            rt.offsetMin = new Vector2(side, -fromTop - height);
+            rt.offsetMax = new Vector2(-side, -fromTop);
+        }
+
+        /// <summary>Alttan verilen uzaklıkta, verilen yükseklikte yatay şerit.</summary>
+        internal static void BottomBand(GameObject go, float fromBottom, float height, float side)
+        {
+            RectTransform rt = (RectTransform)go.transform;
+            rt.anchorMin = new Vector2(0f, 0f);
+            rt.anchorMax = new Vector2(1f, 0f);
+            rt.offsetMin = new Vector2(side, fromBottom);
+            rt.offsetMax = new Vector2(-side, fromBottom + height);
+        }
+
+        /// <summary>Ekran ortasına göre (y alt, y üst) arasında tam genişlik şerit.</summary>
+        internal static void MiddleBand(GameObject go, float yMin, float yMax)
+        {
+            RectTransform rt = (RectTransform)go.transform;
+            rt.anchorMin = new Vector2(0f, 0.5f);
+            rt.anchorMax = new Vector2(1f, 0.5f);
+            rt.offsetMin = new Vector2(0f, yMin);
+            rt.offsetMax = new Vector2(0f, yMax);
+        }
+
         private static GameObject BuildEliteLabel()
         {
             GameObject root = UIObject("EliteLabel", null);
@@ -175,7 +388,7 @@ namespace BrokenDice.EditorTools
             return root;
         }
 
-        private static GameObject LoadOrBuild(string path, bool overwrite, System.Func<GameObject> build)
+        internal static GameObject LoadOrBuild(string path, bool overwrite, System.Func<GameObject> build)
         {
             GameObject existing = AssetDatabase.LoadAssetAtPath<GameObject>(path);
             if (existing != null && !overwrite) return existing;
@@ -349,14 +562,14 @@ namespace BrokenDice.EditorTools
 
         // ------------------------------------------------------------------ Yardımcılar
 
-        private static GameObject UIObject(string name, Transform parent)
+        internal static GameObject UIObject(string name, Transform parent)
         {
             GameObject go = new GameObject(name, typeof(RectTransform));
             if (parent != null) go.transform.SetParent(parent, false);
             return go;
         }
 
-        private static ThemedImage Themed(GameObject go, UIImageKey key)
+        internal static ThemedImage Themed(GameObject go, UIImageKey key)
         {
             Image image = go.AddComponent<Image>();
             image.raycastTarget = false;
@@ -366,7 +579,7 @@ namespace BrokenDice.EditorTools
             return themed;
         }
 
-        private static TMP_Text Text(GameObject go, UITextKey key, string value)
+        internal static TMP_Text Text(GameObject go, UITextKey key, string value)
         {
             TextMeshProUGUI text = go.AddComponent<TextMeshProUGUI>();
             text.text = value;
@@ -379,12 +592,12 @@ namespace BrokenDice.EditorTools
             return text;
         }
 
-        private static void Size(GameObject go, float width, float height)
+        internal static void Size(GameObject go, float width, float height)
         {
             ((RectTransform)go.transform).sizeDelta = new Vector2(width, height);
         }
 
-        private static void Stretch(GameObject go, float inset)
+        internal static void Stretch(GameObject go, float inset)
         {
             RectTransform rt = (RectTransform)go.transform;
             rt.anchorMin = Vector2.zero;
@@ -393,28 +606,28 @@ namespace BrokenDice.EditorTools
             rt.offsetMax = new Vector2(-inset, -inset);
         }
 
-        private static void Corner(GameObject go, Vector2 corner, Vector2 position)
+        internal static void Corner(GameObject go, Vector2 corner, Vector2 position)
         {
             RectTransform rt = (RectTransform)go.transform;
             rt.anchorMin = rt.anchorMax = rt.pivot = corner;
             rt.anchoredPosition = position;
         }
 
-        private static void Fit(GameObject go)
+        internal static void Fit(GameObject go)
         {
             ContentSizeFitter fitter = go.AddComponent<ContentSizeFitter>();
             fitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
             fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
         }
 
-        private static void Wire(Object target, string property, Object value)
+        internal static void Wire(Object target, string property, Object value)
         {
             SerializedObject so = new SerializedObject(target);
             so.FindProperty(property).objectReferenceValue = value;
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static void EnsureFolder(string path)
+        internal static void EnsureFolder(string path)
         {
             if (AssetDatabase.IsValidFolder(path)) return;
             System.IO.Directory.CreateDirectory(path);

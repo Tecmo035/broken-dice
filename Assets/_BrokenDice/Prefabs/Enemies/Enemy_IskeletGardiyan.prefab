@@ -295,3 +295,18 @@ MonoBehaviour:
   windupColor: {r: 1, g: 0.55, b: 0.1, a: 1}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 1}
   repathInterval: 0.15
+  waitRadius: 4.5
+  spreadAngle: 55
+  orbitSpeed: 22
+  pressuredWaitRadius: 3.2
+  interceptMaxLead: 0.6
+  cutterAngle: 70
+  cutterRange: 9
+  cutterDistance: 2.5
+  strafeSpeedFactor: 0.55
+  strafeSwitchTime: {x: 1.2, y: 2.6}
+  knockback: 0.3
+  criticalKnockback: 0.7
+  staggerTime: 0.2
+  criticalStaggerTime: 0.4
+  criticalInterrupts: 1

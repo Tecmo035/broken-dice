@@ -15,13 +15,13 @@ MonoBehaviour:
   minRange: 0
   maxRange: 1.8
   requiresLineOfSight: 0
-  windupTime: 1
+  windupTime: 0.7
   recoverTime: 0
   cooldown: 0
   damage: 1
   moveFactorDuringWindup: 0
   swellAmount: 0.45
-  radius: 2.6
+  radius: 3.4
   centerOnSelf: 1
   followTargetUntil: 0.3
   killSelf: 1
