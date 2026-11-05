@@ -26,7 +26,7 @@ namespace BrokenDice.Dice
 
         [Header("Hasar alma")]
         [SerializeField, Tooltip("Vurulduktan sonraki dokunulmazlık süresi.")] private float invulnerabilityAfterHit = 0.6f;
-        [SerializeField, Tooltip("Çatlak zarın yerde kalma süresi.")] private float crackedDieLifetime = 3f;
+        [SerializeField, Tooltip("Çatlak zarın yerde kalma süresi.")] private float crackedDieLifetime = 5f;
         [SerializeField, Tooltip("Dokunulmazken yanıp sönme hızı.")] private float blinkRate = 14f;
         [SerializeField, Tooltip("Eldeki çatlak zar oyuncudan ne kadar uzağa fırlar (en az / en çok).")] private Vector2 crackKnockDistance = new Vector2(2.5f, 3.5f);
 
@@ -111,6 +111,34 @@ namespace BrokenDice.Dice
             for (int i = 0; i < maxDice; i++) CreateDie(slotFaces[i]);
             Changed?.Invoke();
         }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>Sahip olunan zarların yüzleri (büyükten küçüğe). Geliştirici paneli için.</summary>
+        public IReadOnlyList<int> SlotFaces => slotFaces;
+
+        /// <summary>
+        /// Geliştirici paneli: zarları Loadout'a (kayda) dokunmadan verilen yüz listesinden yeniden kurar.
+        /// Bütün zarlar ele gelir, yerdeki çatlak zarlar silinir. Ölü oyuncuyu diriltmez.
+        /// </summary>
+        public void DevSetFaces(IList<int> faces)
+        {
+            if (dead || faces == null || faces.Count == 0) return;
+
+            foreach (ThrownDie d in dice) if (d != null) Destroy(d.gameObject);
+            dice.Clear();
+            foreach (CrackedDiePickup p in cracked) if (p != null) Destroy(p.gameObject);
+            cracked.Clear();
+
+            slotFaces.Clear();
+            slotFaces.AddRange(faces);
+            slotFaces.Sort((a, b) => b.CompareTo(a));
+            if (slotFaces.Count > AbsoluteMaxDice) slotFaces.RemoveRange(AbsoluteMaxDice, slotFaces.Count - AbsoluteMaxDice);
+            maxDice = slotFaces.Count;
+
+            for (int i = 0; i < maxDice; i++) CreateDie(slotFaces[i]);
+            Changed?.Invoke();
+        }
+#endif
 
         private void Update()
         {

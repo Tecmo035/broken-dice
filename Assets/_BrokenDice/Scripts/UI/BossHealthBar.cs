@@ -7,7 +7,7 @@ namespace BrokenDice.UI
 {
     /// <summary>
     /// Boss arayüzü: ekranın üstünde adıyla birlikte büyük can barı (aşama çizgileriyle) ve dövüş başında giriş kartı
-    /// ("ZİNDAN BEKÇİSİ — Nöbetini bırakmayan"). Prefab gerekmez; ilk çağrıda kendini kurar.
+    /// ("ÇÜRÜK CADI — Çürüyüp yeniden büyüyen"). Prefab gerekmez; ilk çağrıda kendini kurar.
     /// Görünüşü UITheme'den gelir (EnemyBarBack / EnemyBarFill / EnemyBarTrail, Title / Body yazı stilleri).
     /// Kullanım: BossHealthBar.Show(health, "AD", "alt yazı", aşama eşikleri).
     /// </summary>

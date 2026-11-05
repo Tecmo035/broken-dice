@@ -32,7 +32,7 @@ MonoBehaviour:
   eliteRooms:
   - {fileID: 4440118272974729300, guid: 8cb9e5f1fff6c47458c3c9f4b4cc2572, type: 3}
   bossArena: {fileID: 7755030583213134576, guid: cee4641fec6c2f94e9bbd8caf37869e4, type: 3}
-  facePower: {fileID: 11400000, guid: e29f39d271218e3419b404e975dc4d89, type: 2}
+  facePower: {fileID: 0}
   dungeons:
   - {fileID: 11400000, guid: a0f8d011ee5503a46b0b026aa15071a9, type: 2}
   - {fileID: 11400000, guid: 93992d01df049fb41926d79b84301d12, type: 2}

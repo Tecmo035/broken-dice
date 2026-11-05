@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BrokenDice.Boons.BoonDefinition
   displayName: Zincir
   description: "Zar\u0131n vurdu\u011Fu d\xFC\u015Fman 0,5 sn yerinde kal\u0131r."
-  flavor: "Bek\xE7inin n\xF6beti art\u0131k senin."
+  flavor: Kader bazen zincir vurur.
   icon: {fileID: 0}
   requiredStat: 0
   requiredValue: 0

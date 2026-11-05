@@ -51,11 +51,18 @@ namespace BrokenDice.Core
 
         public static void Save()
         {
+            int currency = Currency.Amount;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // Geliştirici koşusu sürerken yerden toplanan Kırıntı diske gitmez: koşu başındaki miktar yazılır
+            // (ölüm ekranı ve duraklatma menüsü koşu bitmeden kaydeder, oyundan çıkışta da kayıt yazılır)
+            int? devSnapshot = BrokenDice.DevTools.DevSession.RunCurrencySnapshot;
+            if (devSnapshot.HasValue) currency = devSnapshot.Value;
+#endif
             try
             {
                 SaveData d = new SaveData
                 {
-                    currency = Currency.Amount,
+                    currency = currency,
                     highestUnlocked = GameProgress.HighestUnlockedDungeon,
                     shards = new List<int>(GameProgress.Shards),
                     strength = PlayerStats.Strength,

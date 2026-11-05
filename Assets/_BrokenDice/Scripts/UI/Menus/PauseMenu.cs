@@ -59,6 +59,10 @@ namespace BrokenDice.UI
             Gamepad pad = Gamepad.current;
             bool pressed = (kb != null && kb.escapeKey.wasPressedThisFrame) || (pad != null && pad.startButton.wasPressedThisFrame);
             if (!pressed) return;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // Select + Start geliştirici panelini açar, duraklatma menüsünü değil
+            if (pad != null && pad.selectButton.isPressed && pad.startButton.wasPressedThisFrame) return;
+#endif
 
             // Başka bir ekran bu tuşla az önce kapandıysa ya da açıksa duraklatma açılmaz
             if (GamePause.IsPaused || GamePause.LastChangeFrame == Time.frameCount) return;

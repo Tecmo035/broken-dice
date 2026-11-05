@@ -66,11 +66,15 @@ namespace BrokenDice.Core
             Append(result);
         }
 
-        /// <summary>Ekranda gösterilen tek satırlık özet.</summary>
-        public static string Summary()
+        /// <summary>
+        /// Ekranda gösterilen tek satırlık özet. includeCurrency: false ise Kırıntı yazılmaz
+        /// (ölüm ekranı Kırıntı'yı ayrı satırda gösterir).
+        /// </summary>
+        public static string Summary(bool includeCurrency = true)
         {
             TimeSpan t = TimeSpan.FromSeconds(Elapsed);
-            return $"+{CurrencyEarned} Kırıntı  ·  {EnemiesKilled} düşman  ·  {RoomsCleared} oda  ·  {(int)t.TotalMinutes}:{t.Seconds:00}";
+            string rest = $"{EnemiesKilled} düşman  ·  {RoomsCleared} oda  ·  {(int)t.TotalMinutes}:{t.Seconds:00}";
+            return includeCurrency ? $"+{CurrencyEarned} Kırıntı  ·  {rest}" : rest;
         }
 
         private static void Append(string result)

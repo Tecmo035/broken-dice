@@ -11,6 +11,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.EventSystems;
+using UnityEngine.Rendering;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.SceneManagement;
 
@@ -39,6 +40,9 @@ namespace BrokenDice.EditorTools
         private const float ArenaSize = 30f;
         private const float WallHeight = 3f;
         private const float WallThickness = 1f;
+        /// <summary>Görünmeyen Güney/Batı duvarlarının yerine zemine konan kenar şeridinin yüksekliği ve genişliği.</summary>
+        private const float EdgeStripHeight = 0.1f;
+        private const float EdgeStripWidth = 0.3f;
 
         /// <summary>Test sahnelerinin ortak kullandığı prefab ve materyaller.</summary>
         internal struct CoreAssets
@@ -207,9 +211,14 @@ namespace BrokenDice.EditorTools
 
             // Dört duvar
             Box("Wall_North", arena, new Vector3(0f, wallY, half + WallThickness / 2f), new Vector3(wallLength, WallHeight, WallThickness), wallMat);
-            Box("Wall_South", arena, new Vector3(0f, wallY, -half - WallThickness / 2f), new Vector3(wallLength, WallHeight, WallThickness), wallMat);
+            GameObject wallSouth = Box("Wall_South", arena, new Vector3(0f, wallY, -half - WallThickness / 2f), new Vector3(wallLength, WallHeight, WallThickness), wallMat);
             Box("Wall_East", arena, new Vector3(half + WallThickness / 2f, wallY, 0f), new Vector3(WallThickness, WallHeight, ArenaSize), wallMat);
-            Box("Wall_West", arena, new Vector3(-half - WallThickness / 2f, wallY, 0f), new Vector3(WallThickness, WallHeight, ArenaSize), wallMat);
+            GameObject wallWest = Box("Wall_West", arena, new Vector3(-half - WallThickness / 2f, wallY, 0f), new Vector3(WallThickness, WallHeight, ArenaSize), wallMat);
+
+            // Kameraya bakan iki duvar: görünmez, yerine zeminde kenar şeridi (güney şeridi güneybatı köşesini de kapatır)
+            float edge = EdgeStripWidth;
+            HideCameraFacingWall(wallSouth, "Edge_South", arena, new Vector3(-edge / 2f, EdgeStripHeight / 2f, -half - edge / 2f), new Vector3(ArenaSize + edge, EdgeStripHeight, edge), wallMat);
+            HideCameraFacingWall(wallWest, "Edge_West", arena, new Vector3(-half - edge / 2f, EdgeStripHeight / 2f, 0f), new Vector3(edge, EdgeStripHeight, ArenaSize), wallMat);
 
             // Sütunlar zarı durdurur; alçak siperlerin üstünden zar geçer ama düşman geçemez
             Vector3 pillar = new Vector3(2f, WallHeight, 2f);
@@ -296,6 +305,19 @@ namespace BrokenDice.EditorTools
             go.transform.localScale = scale;
             go.GetComponent<MeshRenderer>().sharedMaterial = material;
             return go;
+        }
+
+        /// <summary>
+        /// Kameraya bakan duvar (izometrik kamera güneybatıdan bakar: Güney ve Batı duvarları önü kapatır).
+        /// Görüntüsü kapanır ama collider'ı ve gölgesi kalır; oda sınırı okunsun diye zemine alçak bir kenar şeridi konur.
+        /// Şeridin collider'ı yoktur: alçak siper sayılmaz, NavMesh'i ve zarı etkilemez.
+        /// </summary>
+        private static void HideCameraFacingWall(GameObject wall, string edgeName, Transform parent, Vector3 edgePosition, Vector3 edgeScale, Material material)
+        {
+            wall.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+            GameObject edge = Box(edgeName, parent, edgePosition, edgeScale, material);
+            Object.DestroyImmediate(edge.GetComponent<Collider>());
+            edge.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
         }
 
         private static GameObject Box(string name, Transform parent, Vector3 position, Vector3 scale, Material material)

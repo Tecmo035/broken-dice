@@ -223,16 +223,32 @@ namespace BrokenDice.Rooms
             Vector3 textPos = player != null ? player.transform.position + Vector3.up * 3f : Vector3.zero;
             if (player != null) player.Input.Locked = true;
 
-            // Ödül: Kırıntı (+ boss zindanıysa parça)
-            Currency.Add(Dungeon.completionCurrency);
+            bool devRun = false;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // Geliştirici panelinden başlatılan zindan: ilerleme, Yüz Gücü ve Kırıntı ödülü yazılmaz
+            devRun = DungeonSession.IsDevRun;
+            // Koşu sırasında yerden toplanan Kırıntı da geri alınır
+            if (devRun) BrokenDice.DevTools.DevSession.RestoreRunCurrency(false);
+#endif
+
             DamageNumbers.Show(textPos, "ZİNDAN TAMAMLANDI", UITextKey.Title, 0.7f, 30f);
-            yield return new WaitForSeconds(0.8f);
-            DamageNumbers.Show(textPos + Vector3.down * 0.6f, $"+{Dungeon.completionCurrency} KIRINTI", UITextKey.Currency, 1.2f, 30f);
+            if (devRun)
+            {
+                yield return new WaitForSeconds(0.8f);
+                DamageNumbers.Show(textPos + Vector3.down * 0.6f, "GELİŞTİRİCİ KOŞUSU · ÖDÜL YAZILMADI", UITextKey.Hint, 1.2f, 30f);
+            }
+            else
+            {
+                // Ödül: Kırıntı (+ boss zindanıysa parça)
+                Currency.Add(Dungeon.completionCurrency);
+                yield return new WaitForSeconds(0.8f);
+                DamageNumbers.Show(textPos + Vector3.down * 0.6f, $"+{Dungeon.completionCurrency} KIRINTI", UITextKey.Currency, 1.2f, 30f);
 
-            int realmIndex = Dungeon.realm != null ? Dungeon.realm.realmIndex : 0;
-            GameProgress.CompleteDungeon(Dungeon.number, Dungeon.isBossDungeon, realmIndex);
+                int realmIndex = Dungeon.realm != null ? Dungeon.realm.realmIndex : 0;
+                GameProgress.CompleteDungeon(Dungeon.number, Dungeon.isBossDungeon, realmIndex);
+            }
 
-            if (Dungeon.isBossDungeon)
+            if (Dungeon.isBossDungeon && !devRun)
             {
                 yield return new WaitForSeconds(0.8f);
                 string realmName = Dungeon.realm != null ? Dungeon.realm.displayName.ToUpperInvariant() : "";
@@ -249,7 +265,7 @@ namespace BrokenDice.Rooms
             RunStats.EndRun("Tamamlandı");
             yield return new WaitForSeconds(0.6f);
             DamageNumbers.Show(textPos + Vector3.down * 2.4f, RunStats.Summary(), UITextKey.Hint, 1f, 25f);
-            SaveSystem.Save();
+            if (!devRun) SaveSystem.Save();
             yield return new WaitForSeconds(2f);
             yield return ScreenFader.FadeOut(0.6f);
             GamePause.Clear();
@@ -270,6 +286,47 @@ namespace BrokenDice.Rooms
                 else SceneManager.LoadScene(scene.name);
             }
         }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        // ---------------------------------------------------------------- Geliştirici paneli
+
+        /// <summary>Şu an oda geçişi yapılabilir mi? (Geçiş sürmüyor ve bir oda yüklü.)</summary>
+        public bool DevCanTransition => !transitioning && CurrentRoom != null && Dungeon != null;
+
+        /// <summary>Son odada mıyız? (Elit oda ya da boss arenası.)</summary>
+        public bool DevInFinalRoom => CurrentRoom != null && (CurrentRoom.Kind == RoomKind.Elite || CurrentRoom.Kind == RoomKind.Boss);
+
+        /// <summary>Sıradaki odaya geçer (kapıdan geçmiş gibi). Sıradaki oda son odaysa elit/boss odasına gider.</summary>
+        public void DevNextRoom()
+        {
+            if (!DevCanTransition || DevInFinalRoom) return;
+            if (RoomNumber >= TotalRooms - 1)
+            {
+                DevFinalRoom();
+                return;
+            }
+            DevCleanupRoom();
+            StartCoroutine(LoadRoom(PickNormalRoom(), RandomReward(), true));
+        }
+
+        /// <summary>Doğrudan elit odaya ya da boss arenasına gider.</summary>
+        public void DevFinalRoom()
+        {
+            if (!DevCanTransition || DevInFinalRoom || finalRoom == null) return;
+            DevCleanupRoom();
+            // Normal akıştaki son kapının ödülüyle aynı
+            StartCoroutine(LoadRoom(finalRoom, Dungeon.isBossDungeon ? RoomReward.None : RoomReward.Currency, true));
+        }
+
+        /// <summary>Düşmanlar odaya bağlı değil: geçişten önce kalanlar ve doğmak üzere olanlar silinir.</summary>
+        private void DevCleanupRoom()
+        {
+            // Eski odanın dalgaları geçiş sırasında yeni düşman doğurmasın
+            if (CurrentRoom != null) CurrentRoom.DevStopCombat();
+            SpawnWarning.DevCancelAll();
+            foreach (EnemyController e in EnemyController.Active.ToArray()) if (e != null) e.Kill(false);
+        }
+#endif
 
         // ---------------------------------------------------------------- Seçimler
 

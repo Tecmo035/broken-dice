@@ -162,7 +162,7 @@ MonoBehaviour:
   diePrefab: {fileID: 3240881047770736425, guid: 6b2fe092136b0ca4bba87afb2bca4f17, type: 3}
   crackedDiePrefab: {fileID: 8913069256548718753, guid: 5942899118dea6942a0395d66ef42a24, type: 3}
   invulnerabilityAfterHit: 0.6
-  crackedDieLifetime: 3
+  crackedDieLifetime: 5
   blinkRate: 14
   crackKnockDistance: {x: 2.5, y: 3.5}
 --- !u!114 &6403021001316692854

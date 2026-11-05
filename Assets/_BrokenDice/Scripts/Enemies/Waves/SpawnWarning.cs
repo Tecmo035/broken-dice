@@ -21,7 +21,32 @@ namespace BrokenDice.Enemies
         }
 
         // Sahne değişirken yarıda kalan uyarı sayacı bozmasın
-        private void OnDestroy() => Complete();
+        private void OnDestroy()
+        {
+            Complete();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            Live.Remove(this);
+#endif
+        }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>Süren uyarılar (geliştirici paneli iptal edebilsin diye).</summary>
+        private static readonly System.Collections.Generic.List<SpawnWarning> Live = new System.Collections.Generic.List<SpawnWarning>();
+
+        /// <summary>Geliştirici paneli: süren bütün uyarıları iptal eder, düşmanlar doğmaz.</summary>
+        public static void DevCancelAll()
+        {
+            foreach (SpawnWarning w in Live.ToArray())
+            {
+                if (w == null) continue;
+                if (w.devCircle != null) w.devCircle.Finish(); // Yerdeki uyarı çemberi de kalkar
+                Destroy(w.gameObject);
+            }
+            Live.Clear();
+        }
+
+        private Telegraph devCircle;
+#endif
 
         /// <summary>Henüz doğmamış (uyarısı süren) düşman sayısı. Oda temizliği bunları da bekler.</summary>
         public static int Pending { get; private set; }
@@ -34,6 +59,9 @@ namespace BrokenDice.Enemies
             Pending++;
             GameObject go = new GameObject("[SpawnWarning]");
             SpawnWarning warning = go.AddComponent<SpawnWarning>();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            Live.Add(warning);
+#endif
             warning.StartCoroutine(warning.Run(prefab, position, delay, onSpawned));
         }
 
@@ -48,6 +76,9 @@ namespace BrokenDice.Enemies
             }
 
             Telegraph circle = Telegraph.Circle(spawnPosition, 0.9f, delay);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            devCircle = circle;
+#endif
             yield return new WaitForSeconds(delay);
             if (circle != null) circle.Finish();
 

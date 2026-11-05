@@ -86,6 +86,14 @@ namespace BrokenDice.Enemies
         /// <summary>Sahnedeki canlı düşmanlar (dalga sistemi oda temizliğini buradan sayar).</summary>
         public static readonly List<EnemyController> Active = new List<EnemyController>();
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>Geliştirici paneli: bütün düşmanların yapay zekâsı donar (bosslar saldırılar arasında bekler).</summary>
+        public static bool DevAIFrozen { get; set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void DevResetStatics() => DevAIFrozen = false;
+#endif
+
         /// <summary>Düşman ölünce (yok edilmeden önce) çağrılır. Elit özellikleri buna bağlanır.</summary>
         public event Action<EnemyController> Killed;
 
@@ -277,6 +285,16 @@ namespace BrokenDice.Enemies
 
             // Boss gibi kendi beyni olan düşmanlar: hareket ve saldırı onda
             if (ExternalControl) return;
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // Geliştirici paneli: yapay zekâ donduruldu (yürümez, yeni saldırı başlatmaz; başlamış saldırı biter)
+            if (DevAIFrozen)
+            {
+                StopMoving();
+                if (state == State.Recovering) state = State.Moving;
+                return;
+            }
+#endif
 
             switch (state)
             {

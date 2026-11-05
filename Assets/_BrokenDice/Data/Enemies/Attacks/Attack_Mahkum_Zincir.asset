@@ -26,6 +26,6 @@ MonoBehaviour:
   telegraphLength: 13
   telegraphWidth: 0.95
   aimLockAt: 0.75
-  leadAmount: 0.8
+  aimTurnRate: 540
   count: 1
   spreadAngle: 30

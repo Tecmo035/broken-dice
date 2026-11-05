@@ -19,7 +19,7 @@ namespace BrokenDice.Boons
         CrackedLifetimeSeconds = 9, // Çatlak zar +X sn yerde kalır
         DashCooldownPercent = 10,   // Dash bekleme süresi -%X
         CurrencyPercent = 11,       // Toplanan Kırıntı +%X
-        RootOnHit = 12,             // Zarın vurduğu düşman X sn yerinde kalır (Zindan Bekçisi'nin gücü: Zincir)
+        RootOnHit = 12,             // Zarın vurduğu düşman X sn yerinde kalır (Yüz Gücü: Zincir)
 
         // Davranış değiştirenler: zarın nasıl çalıştığını değiştirir
         Ricochet = 13,              // Zar sonuçtan sonra yakındaki başka düşmana X kez seker ve tekrar atılır

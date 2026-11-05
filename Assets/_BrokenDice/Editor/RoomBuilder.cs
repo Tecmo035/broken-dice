@@ -32,6 +32,9 @@ namespace BrokenDice.EditorTools
         private const string DungeonDir = Root + "/Data/Dungeons";
 
         private const float WallHeight = 3f;
+        /// <summary>Görünmeyen Güney/Batı duvarlarının yerine zemine konan kenar şeridinin yüksekliği ve genişliği.</summary>
+        private const float EdgeStripHeight = 0.1f;
+        private const float EdgeStripWidth = 0.3f;
         private const int RandomRoomCount = 8;
         private const float GapWidth = 4f; // Çift sayı: kapı kenarları ızgara çizgisine denk gelir
         /// <summary>Bütün odaların büyüklük çarpanı (saldırı alanları büyüdüğü için odalar da büyüdü).</summary>
@@ -94,10 +97,21 @@ namespace BrokenDice.EditorTools
                 Wave(0.5f, 1, E(guard, 3), E(prisoner, 1)),
                 Wave(0.5f, 1, E(corpse, 2), E(prisoner, 2)),
                 Wave(0.7f, 0, E(guard, 3), E(prisoner, 2)));
-            // Boss arenası: Zindan Bekçisi (çağırdığı gardiyanlar dahil herkes ölünce oda temizlenir)
-            GameObject warden = EnemyBuilder.BuildWarden(guard, core.accent);
-            EncounterDefinition encBoss = Encounter("Encounter_Mahzen_Boss", pool,
-                Wave(0f, 0, E(warden, 1)));
+            // GEÇİCİ: Sahte Peygamber gelene kadar boss arenasında zor bir elit karşılaşma var (3 dalga, Mahzen düşmanları).
+            // Elit oranları düşük tutuldu: oyuncu tek D4 zarla başlıyor. Arena temizlenince zindan normal biter.
+            EncounterDefinition.Wave[] tempBossWaves =
+            {
+                Wave(0.4f, 1, E(guard, 3), E(shielded, 2), E(prisoner, 1)),
+                Wave(0.25f, 1, E(rat, 5), E(corpse, 3), E(prisoner, 2)),
+                Wave(0.5f, 0, E(shielded, 2), E(guard, 3), E(prisoner, 2), E(corpse, 2)),
+            };
+            EncounterDefinition encBoss = Encounter("Encounter_Mahzen_Boss", pool, tempBossWaves);
+            // GEÇİCİ: Sahte Peygamber gelene kadar — dosyada eski boss dalgası (boş ya da boss girdili) kaldıysa yenilenir
+            if (HasMissingOrBossEntry(encBoss))
+            {
+                encBoss.waves = tempBossWaves;
+                EditorUtility.SetDirty(encBoss);
+            }
             AssetDatabase.SaveAssets();
 
             // Oda prefabları
@@ -240,9 +254,13 @@ namespace BrokenDice.EditorTools
             Transform geo = new GameObject("Geometry").transform;
             geo.SetParent(root.transform, false);
             Box("Floor", geo, new Vector3(0f, -0.5f, 0f), new Vector3(width, 1f, depth), m.floor);
-            Box("Wall_South", geo, new Vector3(0f, wallY, -halfD - 0.5f), new Vector3(width + 2f, WallHeight, 1f), m.wall);
+            GameObject wallSouth = Box("Wall_South", geo, new Vector3(0f, wallY, -halfD - 0.5f), new Vector3(width + 2f, WallHeight, 1f), m.wall);
             Box("Wall_East", geo, new Vector3(halfW + 0.5f, wallY, 0f), new Vector3(1f, WallHeight, depth), m.wall);
-            Box("Wall_West", geo, new Vector3(-halfW - 0.5f, wallY, 0f), new Vector3(1f, WallHeight, depth), m.wall);
+            GameObject wallWest = Box("Wall_West", geo, new Vector3(-halfW - 0.5f, wallY, 0f), new Vector3(1f, WallHeight, depth), m.wall);
+            // Kameraya bakan iki duvar: görünmez, yerine zeminde kenar şeridi (güney şeridi güneybatı köşesini de kapatır)
+            float edge = EdgeStripWidth;
+            HideCameraFacingWall(wallSouth, "Edge_South", geo, new Vector3(-edge / 2f, EdgeStripHeight / 2f, -halfD - edge / 2f), new Vector3(width + edge, EdgeStripHeight, edge), m.wall);
+            HideCameraFacingWall(wallWest, "Edge_West", geo, new Vector3(-halfW - edge / 2f, EdgeStripHeight / 2f, 0f), new Vector3(edge, EdgeStripHeight, depth), m.wall);
             BuildNorthWall(geo, halfW, halfD, exitXs, m.wall);
             int fixedParts = geo.childCount;
             buildObstacles(geo);
@@ -398,8 +416,9 @@ namespace BrokenDice.EditorTools
             foreach (Room r in normalRooms) if (r != null && !poolList.Contains(r)) poolList.Add(r);
             realm.normalRooms = poolList.ToArray();
 
-            // Temanın kalıcı gücü (Zindan Bekçisi'nin yüzü: Zincir)
-            if (realm.facePower == null) realm.facePower = BuildFacePower();
+            // Mahzen'in Yüz Gücü yok: 1. dünyanın bossu (Sahte Peygamber) ölmeyip kaçar.
+            // FacePower_Zincir asset'i ileride başka bir bossa verilmek üzere Data/Boons altında duruyor.
+            realm.facePower = null;
             if (realm.eliteRooms == null || realm.eliteRooms.Length == 0 || System.Array.Exists(realm.eliteRooms, r => r == null)) realm.eliteRooms = new[] { eliteRoom };
             if (realm.bossArena == null) realm.bossArena = bossArena;
 
@@ -570,23 +589,6 @@ namespace BrokenDice.EditorTools
             power.flavor = "Cadının ormanı artık seninle yürüyor.";
             power.isFacePower = true;
             power.effects = new[] { new BrokenDice.Boons.BoonEffect { type = BrokenDice.Boons.BoonEffectType.RotPool, value = 4f } };
-            AssetDatabase.CreateAsset(power, path);
-            return power;
-        }
-
-        private static BrokenDice.Boons.BoonDefinition BuildFacePower()
-        {
-            EnsureFolder(Root + "/Data/Boons");
-            string path = Root + "/Data/Boons/FacePower_Zincir.asset";
-            BrokenDice.Boons.BoonDefinition power = AssetDatabase.LoadAssetAtPath<BrokenDice.Boons.BoonDefinition>(path);
-            if (power != null) return power;
-
-            power = ScriptableObject.CreateInstance<BrokenDice.Boons.BoonDefinition>();
-            power.displayName = "Zincir";
-            power.description = "Zarın vurduğu düşman 0,5 sn yerinde kalır.";
-            power.flavor = "Bekçinin nöbeti artık senin.";
-            power.isFacePower = true;
-            power.effects = new[] { new BrokenDice.Boons.BoonEffect { type = BrokenDice.Boons.BoonEffectType.RootOnHit, value = 0.5f } };
             AssetDatabase.CreateAsset(power, path);
             return power;
         }
@@ -831,6 +833,23 @@ namespace BrokenDice.EditorTools
             return e;
         }
 
+        /// <summary>Karşılaşmada boş (silinmiş prefab) ya da boss düşmanı girdisi var mı? Dalga yoksa da true.</summary>
+        private static bool HasMissingOrBossEntry(EncounterDefinition e)
+        {
+            if (e.waves == null || e.waves.Length == 0) return true;
+            foreach (EncounterDefinition.Wave w in e.waves)
+            {
+                if (w.entries == null) continue;
+                foreach (EncounterDefinition.WaveEntry entry in w.entries)
+                {
+                    if (entry.enemyPrefab == null) return true;
+                    EnemyController c = entry.enemyPrefab.GetComponent<EnemyController>();
+                    if (c != null && c.Definition != null && c.Definition.isBoss) return true;
+                }
+            }
+            return false;
+        }
+
         private static EncounterDefinition.Wave Wave(float eliteChance, int nextAt, params EncounterDefinition.WaveEntry[] entries)
         {
             return new EncounterDefinition.Wave { delayBefore = 0.6f, eliteChance = eliteChance, nextWaveWhenAliveAtMost = nextAt, entries = entries };
@@ -842,6 +861,19 @@ namespace BrokenDice.EditorTools
         }
 
         private static Vector3 V(float x, float z) => new Vector3(x, 0f, z);
+
+        /// <summary>
+        /// Kameraya bakan duvar (izometrik kamera güneybatıdan bakar: Güney ve Batı duvarları önü kapatır).
+        /// Görüntüsü kapanır ama collider'ı ve gölgesi kalır; oda sınırı okunsun diye zemine alçak bir kenar şeridi konur.
+        /// Şeridin collider'ı yoktur: alçak siper sayılmaz, NavMesh'i ve zarı etkilemez.
+        /// </summary>
+        private static void HideCameraFacingWall(GameObject wall, string edgeName, Transform parent, Vector3 edgePosition, Vector3 edgeScale, Material material)
+        {
+            wall.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+            GameObject edge = Box(edgeName, parent, edgePosition, edgeScale, material);
+            Object.DestroyImmediate(edge.GetComponent<Collider>());
+            edge.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+        }
 
         private static GameObject Box(string name, Transform parent, Vector3 position, Vector3 scale, Material material)
         {

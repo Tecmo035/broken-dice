@@ -82,6 +82,15 @@ namespace BrokenDice.Boons
             return true;
         }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>Geliştirici paneli: bütün Lütuf yuvalarını boşaltır (Yüz Güçleri dahil; eşyalar kalır).</summary>
+        public void DevClear()
+        {
+            boons.Clear();
+            Recalculate();
+        }
+#endif
+
         /// <summary>Çarpanları tabana döndürür ve tüm Lütufları yeniden uygular.</summary>
         public void Recalculate()
         {

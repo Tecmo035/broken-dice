@@ -148,7 +148,7 @@ MonoBehaviour:
   hitImpactDamage: 3
   hitImpactStrengthScale: 0.25
   hitImpactHitStop: 0.025
-  ricochetRange: 7
+  ricochetRange: 4.5
   ricochetDamage: 0.6
   poisonDuration: 3
   spinAuraRadius: 2.2
@@ -158,6 +158,8 @@ MonoBehaviour:
   recallSpeedMultiplier: 1.5
   impactDamage: 6
   impactStrengthScale: 0.5
+  returnStrikeDamage: 6
+  returnStrikeStrengthScale: 0.4
   spinDuration: 0.8
   wallSpinDuration: 0.3
   hoverHeight: 2.4

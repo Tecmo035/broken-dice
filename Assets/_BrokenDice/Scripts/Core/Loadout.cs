@@ -12,14 +12,14 @@ namespace BrokenDice.Core
     /// </summary>
     public static class Loadout
     {
-        public const int StartingDice = 3;
+        public const int StartingDice = 1;
         public const int AbsoluteMaxDice = 6;
-        public const int StartingFaces = 6;
+        public const int StartingFaces = 4;
         /// <summary>Zar Ustası her yükseltmede yüzü bu kadar artırır (d6 → d8 → d10...).</summary>
         public const int FaceStep = 2;
 
         /// <summary>Her zarın yüz sayısı. Uzunluğu maksimum zar sayısıdır.</summary>
-        public static readonly List<int> DieFaces = new List<int> { StartingFaces, StartingFaces, StartingFaces };
+        public static readonly List<int> DieFaces = new List<int> { StartingFaces };
 
         public static readonly List<RelicDefinition> OwnedRelics = new List<RelicDefinition>();
         public static readonly List<RelicDefinition> EquippedRelics = new List<RelicDefinition>();

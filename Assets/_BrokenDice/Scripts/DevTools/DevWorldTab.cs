@@ -1,0 +1,85 @@
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+using System.Collections;
+using BrokenDice.Dungeons;
+using BrokenDice.Enemies;
+using BrokenDice.Rooms;
+using UnityEngine;
+
+namespace BrokenDice.DevTools
+{
+    /// <summary>
+    /// BÖLÜM sekmesi: dünya ve bölüm seçimi (1-1 … 2-9) → o zindan geliştirici koşusu olarak başlar.
+    /// Zindandayken: odayı temizle, sonraki odaya geç, doğrudan elit/boss odasına git.
+    /// </summary>
+    public class DevWorldTab : IDevTab
+    {
+        public string Title => "BÖLÜM";
+
+        public void Build(DevPanelView view, DevPanel panel)
+        {
+            WorldCatalog catalog = WorldCatalog.Instance;
+            if (catalog == null || catalog.themes == null || catalog.themes.Length == 0)
+            {
+                view.AddHeader("Dünya kataloğu bulunamadı (Resources/Dungeons/WorldCatalog).");
+                return;
+            }
+
+            int perWorld = Mathf.Max(1, catalog.dungeonsPerWorld);
+            int worlds = Mathf.Max(2, catalog.themes.Length);
+
+            view.AddHeader("BÖLÜM SEÇ · geliştirici koşusu (ilerleme ve ödül yazılmaz)");
+            for (int w = 1; w <= worlds; w++)
+            {
+                int world = w;
+                RealmDefinition theme = catalog.themes[(world - 1) % catalog.themes.Length];
+                view.AddHeader($"Dünya {world} · {(theme != null ? theme.displayName : "?")} · {world}-{perWorld} boss");
+                view.AddGrid(perWorld,
+                    i => $"{world}-{i + 1}",
+                    i => panel.StartDungeon(WorldGenerator.NumberOf(world, i + 1)));
+            }
+
+            DungeonRun run = DungeonRun.Current;
+            if (run == null)
+            {
+                view.AddHeader("Zindanda değilsin: oda düğmeleri zindanda çıkar.");
+                return;
+            }
+
+            view.AddHeader(() => RunInfo(run));
+            view.AddButton("Odayı temizle", () => ClearRoom(panel, run));
+            view.AddButton("Sonraki odaya geç", () => { if (run != null) run.DevNextRoom(); });
+            view.AddButton(() => run != null && run.Dungeon != null && run.Dungeon.isBossDungeon ? "Doğrudan boss arenasına git" : "Doğrudan elit odaya git",
+                () => { if (run != null) run.DevFinalRoom(); });
+        }
+
+        private static string RunInfo(DungeonRun run)
+        {
+            if (run == null || run.Dungeon == null) return "Zindan yükleniyor...";
+            string dev = DungeonSession.IsDevRun ? " · <color=#f2c24f>GELİŞTİRİCİ KOŞUSU</color>" : "";
+            string room = run.CurrentRoom != null ? run.CurrentRoom.Kind.ToString() : "-";
+            return $"ŞU AN: {run.Dungeon.displayName}{dev}\nOda {run.RoomNumber}/{run.TotalRooms} ({room})";
+        }
+
+        /// <summary>
+        /// Odayı zorla temizler. Ölünce bölünen düşmanlar (balçık) bir sonraki karelerde çıkabildiği için
+        /// kısa bir süre kalanlar da öldürülür.
+        /// </summary>
+        private static void ClearRoom(DevPanel panel, DungeonRun run)
+        {
+            if (run == null || run.CurrentRoom == null || !run.CurrentRoom.DevCanClear) return;
+            run.CurrentRoom.DevForceClear();
+            panel.StartCoroutine(KillLeftovers());
+        }
+
+        private static IEnumerator KillLeftovers()
+        {
+            float end = Time.unscaledTime + 1f;
+            while (Time.unscaledTime < end)
+            {
+                foreach (EnemyController e in EnemyController.Active.ToArray()) if (e != null) e.Kill(false);
+                yield return null;
+            }
+        }
+    }
+}
+#endif

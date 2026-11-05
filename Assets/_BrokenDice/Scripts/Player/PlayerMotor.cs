@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using BrokenDice.Enemies;
 using UnityEngine;
 
 namespace BrokenDice.Player
@@ -92,6 +94,11 @@ namespace BrokenDice.Player
         private int charges = -1;
         private float rootTimer;
 
+        // Dash sırasında çarpışması kapatılan düşman collider'ları (oyuncu içlerinden çıkana kadar kapalı kalır)
+        private readonly List<Collider> ghostedEnemyColliders = new List<Collider>();
+        private readonly HashSet<Collider> overlappingEnemyColliders = new HashSet<Collider>();
+        private readonly Collider[] overlapBuffer = new Collider[32];
+
         /// <summary>Oyuncu kökle tutuluyor mu? (yürüyemez, dash atabilir)</summary>
         public bool IsRooted => rootTimer > 0f;
 
@@ -119,7 +126,62 @@ namespace BrokenDice.Player
             Vector3 moveDirection = GetCameraRelativeMove();
 
             UpdateDash(moveDirection, dt);
+            UpdateEnemyGhosting();
             ApplyMovement(moveDirection, dt);
+        }
+
+        private void OnDisable()
+        {
+            RestoreEnemyCollisions(false);
+        }
+
+        /// <summary>
+        /// Dash süresince düşmanların içinden geçilir: oyuncu ile düşman collider'ları arasındaki çarpışma kapatılır.
+        /// Dash bitince oyuncu hâlâ bir düşmanın içindeyse o düşmanla çarpışma, çıkana kadar kapalı kalır.
+        /// Duvarlar ve engeller etkilenmez.
+        /// </summary>
+        private void UpdateEnemyGhosting()
+        {
+            if (IsDashing)
+            {
+                // Dash sırasında doğan düşmanlar da yakalansın diye her karede bakılır
+                foreach (EnemyController enemy in EnemyController.Active)
+                {
+                    if (enemy == null) continue;
+                    foreach (Collider c in enemy.GetComponentsInChildren<Collider>())
+                    {
+                        if (c.isTrigger || ghostedEnemyColliders.Contains(c)) continue;
+                        Physics.IgnoreCollision(controller, c, true);
+                        ghostedEnemyColliders.Add(c);
+                    }
+                }
+                return;
+            }
+
+            if (ghostedEnemyColliders.Count > 0) RestoreEnemyCollisions(true);
+        }
+
+        /// <summary>Kapatılan çarpışmaları geri açar. keepOverlapping: oyuncunun hâlâ içinde olduğu collider'lar kapalı kalır.</summary>
+        private void RestoreEnemyCollisions(bool keepOverlapping)
+        {
+            overlappingEnemyColliders.Clear();
+            if (keepOverlapping && controller != null)
+            {
+                // Oyuncunun kapsülü (biraz pay ile): IgnoreCollision sorguları etkilemez, içindeki düşmanlar burada bulunur
+                Vector3 center = transform.TransformPoint(controller.center);
+                float radius = controller.radius + controller.skinWidth;
+                float half = Mathf.Max(0f, controller.height * 0.5f - controller.radius);
+                int count = Physics.OverlapCapsuleNonAlloc(center + Vector3.up * half, center - Vector3.up * half, radius, overlapBuffer, ~0, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < count; i++) overlappingEnemyColliders.Add(overlapBuffer[i]);
+            }
+
+            for (int i = ghostedEnemyColliders.Count - 1; i >= 0; i--)
+            {
+                Collider c = ghostedEnemyColliders[i];
+                if (c != null && overlappingEnemyColliders.Contains(c)) continue;
+                if (c != null && controller != null) Physics.IgnoreCollision(controller, c, false);
+                ghostedEnemyColliders.RemoveAt(i);
+            }
         }
 
         /// <summary>Girdiyi kameranın baktığı yöne göre dünya yönüne çevirir.</summary>

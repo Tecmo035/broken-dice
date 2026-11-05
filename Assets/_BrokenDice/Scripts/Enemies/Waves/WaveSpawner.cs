@@ -93,6 +93,20 @@ namespace BrokenDice.Enemies
             IsRunning = false;
         }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>Bu odanın karşılaşması (geliştirici paneli düşman ve elit listesini buradan toplar).</summary>
+        public EncounterDefinition Encounter => encounter;
+
+        /// <summary>Geliştirici paneli: dalgaları durdurur ve temizlenmiş sayar (Cleared olayı çağrılmaz).</summary>
+        public void DevStop()
+        {
+            StopAllCoroutines();
+            IsRunning = false;
+            IsCleared = true;
+            pendingSpawns = 0;
+        }
+#endif
+
         private void SpawnWave(EncounterDefinition.Wave wave)
         {
             if (wave.entries == null) return;

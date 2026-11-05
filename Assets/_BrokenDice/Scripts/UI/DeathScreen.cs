@@ -23,6 +23,7 @@ namespace BrokenDice.UI
         [SerializeField] private string body = "Kader seni geri çekiyor...";
         [SerializeField] private string hint = "[R] Yeniden dene";
         [SerializeField, Tooltip("Ölünce dönülecek Sığınak sahnesi.")] private string sanctuarySceneName = "Sanctuary";
+        [SerializeField, Tooltip("\"Toplanan Kırıntı\" satırının rengi (# olmadan, onaltılık).")] private string currencyColorHex = "f2c24f";
 
         [Header("Zamanlama")]
         [SerializeField, Tooltip("Ölümden sonra ekranın gelmesi için bekleme.")] private float showDelay = 0.8f;
@@ -81,15 +82,39 @@ namespace BrokenDice.UI
 
         private void OnDied()
         {
+            // Ekran zaten açıksa ikinci ölüm olayı yok sayılır (özet ve kayıt bir kez)
+            if (timer >= 0f) return;
             timer = 0f;
             group.blocksRaycasts = true;
+
             // Koşu özeti (ekonomi ölçümü için günlüğe de yazılır)
+            bool hadRun = BrokenDice.Core.RunStats.Active;
             BrokenDice.Core.RunStats.EndRun("Öldü");
-            if (bodyText != null && BrokenDice.Core.RunStats.EnemiesKilled + BrokenDice.Core.RunStats.CurrencyEarned > 0)
+            if (bodyText != null)
             {
-                bodyText.text = body + "\n<size=70%>" + BrokenDice.Core.RunStats.Summary() + "</size>";
+                string text = body + "\n" + CurrencyLine(hadRun);
+                if (hadRun) text += "\n<size=70%>" + BrokenDice.Core.RunStats.Summary(false) + "</size>";
+                bodyText.text = text;
             }
+
+            // Kırıntı toplanırken zaten Currency'ye eklendi; burada sadece diske yazılır (yeniden eklenmez)
             BrokenDice.Core.SaveSystem.Save();
+        }
+
+        /// <summary>
+        /// "Toplanan Kırıntı: +X (kaydedildi)". X yerden toplanan Kırıntı'dır: geliştirici panelinden eklenenler sayılmaz.
+        /// Koşu sayılmıyorsa (zindan dışı test sahnesi) +0 yazılır.
+        /// </summary>
+        private string CurrencyLine(bool hadRun)
+        {
+            int earned = hadRun ? BrokenDice.Core.RunStats.CurrencyEarned : 0;
+            string note = "kaydedildi";
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            earned -= BrokenDice.DevTools.DevSession.PanelGrantsInLastRun;
+            // Geliştirici koşusunda Kırıntı koşu başındaki değere geri yüklenir
+            if (BrokenDice.Dungeons.DungeonSession.IsDevRun) note = "geliştirici koşusu, kayda yazılmadı";
+#endif
+            return $"<size=85%><color=#{currencyColorHex}>Toplanan Kırıntı: +{Mathf.Max(0, earned)}</color> <size=80%>({note})</size></size>";
         }
 
         private void Restart()

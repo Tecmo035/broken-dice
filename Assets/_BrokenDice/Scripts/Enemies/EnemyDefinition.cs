@@ -20,7 +20,7 @@ namespace BrokenDice.Enemies
         [Header("Kimlik")]
         public string displayName = "Düşman";
         [Tooltip("Boss: elit olmaz, zorluk sayısını çoğaltmaz, kafasında küçük can barı yerine ekranın üstünde boss barı çıkar.")] public bool isBoss = false;
-        [Tooltip("Boss giriş kartındaki alt yazı (örn. Nöbetini bırakmayan).")] public string bossSubtitle = "";
+        [Tooltip("Boss giriş kartındaki alt yazı (örn. Çürüyüp yeniden büyüyen).")] public string bossSubtitle = "";
 
         [Header("Dayanıklılık")]
         public int maxHealth = 40;

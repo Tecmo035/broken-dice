@@ -104,6 +104,15 @@ namespace BrokenDice.Enemies
 
             while (!controller.IsDead)
             {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                // Geliştirici paneli yapay zekâyı dondurduysa saldırılar arasında bekler
+                if (EnemyController.DevAIFrozen)
+                {
+                    controller.StopMoving();
+                    yield return null;
+                    continue;
+                }
+#endif
                 int wanted = CurrentPhase();
                 if (wanted > phase) { yield return PhaseTransition(wanted); continue; }
 

@@ -26,6 +26,9 @@ namespace BrokenDice.Rooms
         [SerializeField] private Color majorColor = new Color(1f, 0.85f, 0.4f, 0.35f);
 
         private DungeonRun run;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        private bool clearedOnce; // Oda bir kez temizlendi (geliştirici panelindeki zorla temizleme ikinci kez ödül vermesin)
+#endif
 
         public RoomKind Kind => kind;
         public Transform EntryPoint => entryPoint != null ? entryPoint : transform;
@@ -59,11 +62,43 @@ namespace BrokenDice.Rooms
         private void OnCleared()
         {
             if (waves != null) waves.Cleared -= OnCleared;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            clearedOnce = true;
+#endif
 
             CurrencyPickup.AttractAll();
             run.OnRoomCleared(this);
             SpawnChest();
         }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>Oda henüz temizlenmedi mi? (Geliştirici paneli.)</summary>
+        public bool DevCanClear => run != null && !clearedOnce;
+
+        /// <summary>Savaş akışını durdurur: bekleyen başlangıç ve dalgalar (yeni düşman doğmaz).</summary>
+        public void DevStopCombat()
+        {
+            StopAllCoroutines();
+            if (waves != null)
+            {
+                waves.Cleared -= OnCleared;
+                waves.DevStop();
+            }
+        }
+
+        /// <summary>
+        /// Odayı zorla temizler: dalgalar durur, düşmanlar ödülsüz ölür, normal temizleme akışı çalışır
+        /// (+1 zar, sandık, kapılar).
+        /// </summary>
+        public void DevForceClear()
+        {
+            if (!DevCanClear) return;
+            DevStopCombat();
+            SpawnWarning.DevCancelAll();
+            foreach (EnemyController e in EnemyController.Active.ToArray()) if (e != null) e.Kill(false);
+            OnCleared();
+        }
+#endif
 
         private void SpawnChest()
         {

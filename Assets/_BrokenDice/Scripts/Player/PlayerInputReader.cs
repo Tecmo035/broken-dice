@@ -40,6 +40,14 @@ namespace BrokenDice.Player
         /// <summary>Menü açıkken ya da ölünce girdiyi kilitlemek için.</summary>
         public bool Locked { get; set; }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>Geliştirici paneli açıkken: atış, geri çağırma ve nişan girdisi alınmaz (imleç konumu donar).</summary>
+        public bool DevBlockCombat { get; set; }
+
+        /// <summary>Geliştirici paneli kolla geziliyorken: hareket, kaçınma ve etkileşim de alınmaz.</summary>
+        public bool DevBlockAll { get; set; }
+#endif
+
         private InputAction moveAction;
         private InputAction attackAction;
         private InputAction dashAction;
@@ -61,7 +69,12 @@ namespace BrokenDice.Player
             Mouse mouse = Mouse.current;
             Keyboard keyboard = Keyboard.current;
 
-            if (mouse != null)
+            bool pointerFrozen = false;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // Panelin üstünde gezinen fare karakteri döndürmesin
+            pointerFrozen = DevBlockCombat || DevBlockAll;
+#endif
+            if (mouse != null && !pointerFrozen)
             {
                 PointerPosition = mouse.position.ReadValue();
             }
@@ -117,7 +130,40 @@ namespace BrokenDice.Player
             {
                 AimStick = Vector2.zero;
             }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // Geliştirici paneli girdiyi kullanıyor
+            if (DevBlockCombat || DevBlockAll)
+            {
+                AttackPressed = AttackHeld = RecallPressed = false;
+                AimStick = Vector2.zero;
+            }
+            if (DevBlockAll)
+            {
+                Move = Vector2.zero;
+                DashPressed = InteractPressed = false;
+            }
+            else if (DevBlockCombat)
+            {
+                // Ok tuşları paneli gezer: hareket sadece W/A/S/D'den okunur (aksiyon dosyası okları da içerebilir)
+                Move = ReadWasdMove(keyboard);
+            }
+#endif
         }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>Sadece W/A/S/D ile hareket (geliştirici paneli açıkken).</summary>
+        private static Vector2 ReadWasdMove(Keyboard keyboard)
+        {
+            if (keyboard == null) return Vector2.zero;
+            float x = 0f, y = 0f;
+            if (keyboard.aKey.isPressed) x -= 1f;
+            if (keyboard.dKey.isPressed) x += 1f;
+            if (keyboard.sKey.isPressed) y -= 1f;
+            if (keyboard.wKey.isPressed) y += 1f;
+            return Vector2.ClampMagnitude(new Vector2(x, y), 1f);
+        }
+#endif
 
         /// <summary>Aksiyon dosyası yoksa klavyeden hareket okur.</summary>
         private static Vector2 ReadKeyboardMove(Keyboard keyboard)

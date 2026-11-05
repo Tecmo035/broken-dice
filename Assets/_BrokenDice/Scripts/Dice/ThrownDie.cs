@@ -19,6 +19,8 @@ namespace BrokenDice.Dice
     /// Fırlatılan tek bir zar.
     /// Akış: ileri uçar → düşmana değince tepesinde döner → sonuç gelir, hasar verir → bumerang gibi geri döner → yakalanır.
     /// Duvara çarparsa orada kısa süre dönüp sonucunu atar (hasar yok) ve geri döner.
+    /// Iskalayan zar dönüş yolunda ilk değdiği düşmanda bir kez durup normal sonuç atar (ikinci şans).
+    /// Kalkana çarpan zar yana seker, sonra sahibine dönmeye devam eder.
     /// </summary>
     public class ThrownDie : MonoBehaviour
     {
@@ -42,7 +44,7 @@ namespace BrokenDice.Dice
         [SerializeField] private float hitImpactHitStop = 0.025f;
 
         [Header("Davranış Lütufları")]
-        [SerializeField, Tooltip("Seken Zar: sekebileceği en uzak düşman.")] private float ricochetRange = 7f;
+        [SerializeField, Tooltip("Seken Zar: sekebileceği en uzak düşman.")] private float ricochetRange = 4.5f;
         [SerializeField, Tooltip("Seken Zar: her sekmede hasar çarpanı.")] private float ricochetDamage = 0.6f;
         [SerializeField, Tooltip("Zehirli Kemik: zehir süresi.")] private float poisonDuration = 3f;
         [SerializeField, Tooltip("Dönen Bıçak: etki yarıçapı.")] private float spinAuraRadius = 2.2f;
@@ -58,6 +60,12 @@ namespace BrokenDice.Dice
         [Header("Dash-atış: çarpma hasarı")]
         [SerializeField, Tooltip("Dash sırasında atılan zarın değdiği an verdiği kesin hasar (zar sonucundan bağımsız).")] private float impactDamage = 6f;
         [SerializeField, Tooltip("Güç bonusunun çarpma hasarına geçen oranı.")] private float impactStrengthScale = 0.5f;
+
+        [Header("Kalkandan sekme")]
+        [SerializeField, Tooltip("Kalkana çarpan zarın yana sekerek gittiği mesafe (birim).")] private float deflectDistance = 1.5f;
+        [SerializeField, Tooltip("Yana sekmenin süresi (sn). Bitince zar sahibine dönmeye devam eder.")] private float deflectDuration = 0.15f;
+        [SerializeField, Tooltip("Sekme yönüne eklenen en fazla rastgele sapma (derece, ±).")] private float deflectAngleJitter = 15f;
+        [SerializeField, Tooltip("İleri giderken kalkana çarpıp seken zar, dönüş yolunda bir düşmanda durup sonuç atma (ikinci şans) hakkı kazanır mı?")] private bool outboundDeflectSecondChance = true;
 
         [Header("Dönme ve sonuç")]
         [SerializeField, Tooltip("Düşman üstünde dönme süresi (Zekâ ile kısalır).")] private float spinDuration = 0.8f;
@@ -78,6 +86,8 @@ namespace BrokenDice.Dice
         [SerializeField, Tooltip("Dönen görsel (model). Boşsa nesnenin kendisi döner.")] private Transform visual;
 
         private static readonly RaycastHit[] Hits = new RaycastHit[16];
+        private static readonly Collider[] ReturnHits = new Collider[16];
+        private static readonly RaycastHit[] SightHits = new RaycastHit[16];
 
         private DiceHand owner;
         private Vector3 direction;
@@ -96,6 +106,11 @@ namespace BrokenDice.Dice
         private float auraTimer;
         private bool recalled;
         private bool resolvingGroup;
+        private bool returnStrikes;     // Dönüşte ilk değdiği düşmanda durup sonuç atma (ikinci şans) hakkı
+        private IDamageable returnSkip; // Bu dönüşte zarı sektiren kalkanlı düşman: ona tekrar takılmaz
+        private float deflectTimer;     // > 0 iken zar kalkandan yana sekiyor
+        private Vector3 deflectDir;
+        private float deflectSpeed;
 
         /// <summary>Zarın durumu.</summary>
         public DieState State { get; private set; } = DieState.InHand;
@@ -165,18 +180,18 @@ namespace BrokenDice.Dice
             SteerTowardsTarget(dt);
             float step = throwSpeed * SpeedMultiplier * dt;
 
-            if (CastForward(step, out RaycastHit hit, out IDamageable damageable))
+            if (CastForward(direction, step, false, out RaycastHit hit, out IDamageable damageable))
             {
                 transform.position += direction * Mathf.Max(0f, hit.distance);
 
                 if (damageable != null)
                 {
-                    // Kalkan gibi özel durumlar: zar sonuç atmadan geri seker
+                    // Kalkan gibi özel durumlar: zar sonuç atmadan yana seker, sonra döner
                     IDieContactHandler contact = hit.collider.GetComponentInParent<IDieContactHandler>();
                     if (contact != null && contact.OnDieContact(direction) == DieContactResult.Deflect)
                     {
-                        DamageNumbers.Show(transform.position + Vector3.up * 0.4f, "ENGELLENDİ", UITextKey.Hint, 1f, 40f);
-                        BeginReturn();
+                        Transform enemyTransform = damageable is Component dc ? dc.transform : hit.collider.transform;
+                        BeginDeflect(damageable, enemyTransform, direction, hit.normal, outboundDeflectSecondChance);
                         return;
                     }
                     BeginSpin(damageable, hit.collider.transform);
@@ -188,7 +203,8 @@ namespace BrokenDice.Dice
             transform.position += direction * step;
             travelled += step;
 
-            if (travelled >= range) BeginReturn();
+            // Iskalama: menzilin sonuna ulaştı, dönüşte ilk değdiği düşmanda durabilir
+            if (travelled >= range) BeginReturn(true);
         }
 
         /// <summary>Kol nişan yardımı: zar seçilen hedefe doğru hafifçe kıvrılır (Hades'teki mıknatıs hissi).</summary>
@@ -219,14 +235,17 @@ namespace BrokenDice.Dice
             direction.Normalize();
         }
 
-        /// <summary>Önündeki ilk engeli bulur (oyuncunun kendisi ve ölü düşmanlar hariç).</summary>
-        private bool CastForward(float distance, out RaycastHit best, out IDamageable bestDamageable)
+        /// <summary>
+        /// Verilen yönde ilk engeli bulur (oyuncunun kendisi ve ölü düşmanlar hariç).
+        /// wallsOnly: düşmanları tamamen yok sayar, sadece duvarlara bakar (kalkandan sekme sırasında).
+        /// </summary>
+        private bool CastForward(Vector3 dir, float distance, bool wallsOnly, out RaycastHit best, out IDamageable bestDamageable)
         {
             best = default;
             bestDamageable = null;
             bool found = false;
 
-            int count = Physics.SphereCastNonAlloc(transform.position, hitRadius, direction, Hits, distance, ~0, QueryTriggerInteraction.Ignore);
+            int count = Physics.SphereCastNonAlloc(transform.position, hitRadius, dir, Hits, distance, ~0, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
                 Collider col = Hits[i].collider;
@@ -234,7 +253,7 @@ namespace BrokenDice.Dice
                 if (owner != null && col.GetComponentInParent<DiceHand>() == owner) continue;
 
                 IDamageable damageable = col.GetComponentInParent<IDamageable>();
-                if (damageable != null && !damageable.IsAlive) continue;
+                if (damageable != null && (wallsOnly || !damageable.IsAlive)) continue;
 
                 // Alçak siper kuralı: zar yarım duvarların üstünden geçer (oyuncu siper arkasından da atış yapabilir)
                 if (damageable == null && col.bounds.max.y <= lowCoverHeight) continue;
@@ -542,7 +561,9 @@ namespace BrokenDice.Dice
                 if (TryBounce()) return dealt;
             }
 
-            BeginReturn();
+            // Duvara çarpıp dönen zar ıskalamış sayılır, dönüşte ilk değdiği düşmanda durabilir.
+            // Düşmana isabet eden zarın (ikinci şans isabeti dahil) dönüşü normaldir.
+            BeginReturn(spinningOnWall);
             return dealt;
         }
 
@@ -571,8 +592,12 @@ namespace BrokenDice.Dice
 
         // ---------------------------------------------------------------- Dönüş
 
-        private void BeginReturn()
+        /// <summary>Dönüşü başlatır. strikes: ıskalayan zar dönüş yolunda ilk değdiği düşmanda bir kez durup sonuç atabilir.</summary>
+        private void BeginReturn(bool strikes = false)
         {
+            returnStrikes = strikes;
+            returnSkip = null;
+            deflectTimer = 0f;
             holdTimer = 0f;
             homingTarget = null;
             impactThrow = false;
@@ -590,6 +615,9 @@ namespace BrokenDice.Dice
         {
             if (State == DieState.InHand) return false;
             if (State != DieState.Returning) BeginReturn();
+            // Geri çağrılan zar hiçbir düşmanda durmaz, kalkandan sekmez (sekiyorsa sekme kesilir)
+            returnStrikes = false;
+            deflectTimer = 0f;
             recalled = true;
             currentReturnSpeed = returnSpeed * SpeedMultiplier * recallSpeedMultiplier;
             return true;
@@ -603,17 +631,172 @@ namespace BrokenDice.Dice
                 return;
             }
 
+            // Kalkandan sekerken düşman kontrolü yok, sadece duvara bakılır
+            if (deflectTimer > 0f)
+            {
+                UpdateDeflect(dt);
+                return;
+            }
+
             Vector3 goal = owner.ThrowOrigin;
             float maxSpeed = returnSpeed * SpeedMultiplier * (recalled ? recallSpeedMultiplier : 1f);
             currentReturnSpeed = Mathf.Min(currentReturnSpeed + returnAcceleration * dt, maxSpeed);
 
             // Geri dönerken engellerden geçer (oyuncu zarını hiç kaybetmesin)
+            Vector3 from = transform.position;
             transform.position = Vector3.MoveTowards(transform.position, goal, currentReturnSpeed * dt);
+
+            // Geri çağrılan zar hiçbir şeye takılmaz
+            if (!recalled && TryStopAlongReturn(from, transform.position)) return;
 
             if (Vector3.Distance(transform.position, goal) <= catchRadius)
             {
                 owner.Catch(this);
             }
+        }
+
+        /// <summary>
+        /// Sadece ikinci şans hakkı olan (ıskalamış) zar için: bu karede geçtiği yol üzerindeki düşmanları tarar
+        /// ve zarın geldiği noktaya en yakın olanı seçer.
+        ///   Kalkan karşılarsa: zar yana seker (ikinci şans hakkı korunur).
+        ///   Karşılamazsa: zar orada durur, normal isabet akışına girer.
+        /// Duvar arkasındaki (alçak siper hariç) düşmanlar yok sayılır. Zar durduysa ya da sektiyse true döner.
+        /// </summary>
+        private bool TryStopAlongReturn(Vector3 from, Vector3 to)
+        {
+            // İkinci şans hakkı olmayan zar (normal dönüş) kimseye takılmaz, kalkanın içinden de geçer
+            if (!returnStrikes) return false;
+
+            int count = Physics.OverlapCapsuleNonAlloc(from, to, hitRadius, ReturnHits, ~0, QueryTriggerInteraction.Ignore);
+            IDamageable best = null;
+            Collider bestCol = null;
+            float bestSq = float.MaxValue;
+
+            for (int i = 0; i < count; i++)
+            {
+                Collider col = ReturnHits[i];
+                if (col == null) continue;
+                if (owner != null && col.GetComponentInParent<DiceHand>() == owner) continue;
+
+                IDamageable damageable = col.GetComponentInParent<IDamageable>();
+                if (damageable == null || !damageable.IsAlive || damageable == returnSkip) continue;
+
+                // Zarın geldiği noktaya en yakın düşman seçilir
+                Bounds b = col.bounds;
+                float sq = (b.ClosestPoint(from) - from).sqrMagnitude;
+                if (sq >= bestSq) continue;
+
+                // Duvar arkasındaki düşmana arkadan vurmasın
+                if (HasWallBetween(from, b.center)) continue;
+
+                best = damageable;
+                bestCol = col;
+                bestSq = sq;
+            }
+
+            if (best == null) return false;
+
+            Vector3 travel = to - from;
+            travel.y = 0f;
+            Vector3 travelDir = travel.sqrMagnitude > 0.0001f ? travel.normalized : direction;
+            Transform enemyTransform = best is Component c ? c.transform : bestCol.transform;
+
+            // Kalkan: zar yana seker (ikinci şans hakkı olduğu gibi kalır)
+            IDieContactHandler contact = bestCol.GetComponentInParent<IDieContactHandler>();
+            if (contact != null && contact.OnDieContact(travelDir) == DieContactResult.Deflect)
+            {
+                Vector3 normal = transform.position - bestCol.bounds.ClosestPoint(transform.position);
+                BeginDeflect(best, enemyTransform, travelDir, normal, true);
+                return true;
+            }
+
+            // İkinci şans: normal isabetle aynı akış. Sonraki dönüş normal olur (ResolveSingle → BeginReturn(false)).
+            returnStrikes = false;
+            BeginSpin(best, bestCol.transform);
+            return true;
+        }
+
+        /// <summary>
+        /// Kalkandan sekme: "ENGELLENDİ" yazısı, hafif sarsıntı ve kısa hitstop; zar geliş yönünün kalkana göre
+        /// yansımasıyla (± rastgele sapma) kısa bir mesafe yana gider, sonra sahibine döner.
+        /// O düşmana bu dönüşte tekrar takılmaz. Hem ileri uçuşta hem dönüşte kullanılır.
+        /// </summary>
+        private void BeginDeflect(IDamageable shieldOwner, Transform shieldTransform, Vector3 travelDir, Vector3 normal, bool secondChance)
+        {
+            DamageNumbers.Show(transform.position + Vector3.up * 0.4f, "ENGELLENDİ", UITextKey.Hint, 1f, 40f);
+            if (IsometricCameraRig.Main != null) IsometricCameraRig.Main.Shake(normalShake * 0.6f, normalShakeTime * 0.7f);
+            HitStop.Play(hitImpactHitStop);
+
+            if (State != DieState.Returning) BeginReturn(secondChance);
+            else returnStrikes = secondChance;
+            returnSkip = shieldOwner;
+
+            travelDir.y = 0f;
+            if (travelDir.sqrMagnitude < 0.0001f) travelDir = direction;
+            travelDir.Normalize();
+
+            // Normal yoksa düşmandan zara doğru yön kullanılır
+            normal.y = 0f;
+            if (normal.sqrMagnitude < 0.0001f && shieldTransform != null)
+            {
+                normal = transform.position - shieldTransform.position;
+                normal.y = 0f;
+            }
+            if (normal.sqrMagnitude < 0.0001f) normal = -travelDir;
+            normal.Normalize();
+
+            // Zar zaten kalkandan uzaklaşıyorsa yansıtma, yoluna devam etsin
+            Vector3 bounce = Vector3.Dot(travelDir, normal) < 0f ? Vector3.Reflect(travelDir, normal) : travelDir;
+            bounce = Quaternion.AngleAxis(Random.Range(-deflectAngleJitter, deflectAngleJitter), Vector3.up) * bounce;
+            bounce.y = 0f;
+            deflectDir = bounce.sqrMagnitude > 0.0001f ? bounce.normalized : normal;
+
+            deflectTimer = deflectDuration;
+            deflectSpeed = deflectDistance / Mathf.Max(0.01f, deflectDuration);
+        }
+
+        /// <summary>Yana sekme hareketi. Duvara çarparsa ya da süre biterse sekme biter, normal dönüş devam eder.</summary>
+        private void UpdateDeflect(float dt)
+        {
+            float step = deflectSpeed * dt;
+            deflectTimer -= dt;
+
+            if (CastForward(deflectDir, step, true, out RaycastHit hit, out _))
+            {
+                transform.position += deflectDir * Mathf.Max(0f, hit.distance);
+                deflectTimer = 0f;
+                return;
+            }
+
+            transform.position += deflectDir * step;
+        }
+
+        /// <summary>
+        /// İki nokta arasında zarı durduracak bir duvar var mı (düşmanlar, oyuncu ve alçak siperler sayılmaz)?
+        /// İki yönlü bakılır: dönen zar duvarın içinden geçerken tek yönlü ışın o duvarı görmez.
+        /// </summary>
+        private bool HasWallBetween(Vector3 a, Vector3 b)
+        {
+            Vector3 d = b - a;
+            float length = d.magnitude;
+            if (length < 0.01f) return false;
+            d /= length;
+            return RayHitsWall(a, d, length) || RayHitsWall(b, -d, length);
+        }
+
+        private bool RayHitsWall(Vector3 origin, Vector3 dir, float length)
+        {
+            int count = Physics.RaycastNonAlloc(origin, dir, SightHits, length, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                Collider col = SightHits[i].collider;
+                if (col == null) continue;
+                if (owner != null && col.GetComponentInParent<DiceHand>() == owner) continue;
+                if (col.GetComponentInParent<IDamageable>() != null) continue;
+                if (col.bounds.max.y <= lowCoverHeight) continue;
+                return true;
+            }
+            return false;
         }
     }
 }
