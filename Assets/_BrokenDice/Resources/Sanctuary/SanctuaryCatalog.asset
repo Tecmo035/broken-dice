@@ -34,7 +34,5 @@ MonoBehaviour:
   relicSlots: 6
   statBaseCost: 40
   statCostGrowth: 1.15
-  newDieCosts: 900100008403000008070000
   faceBaseCost: 100
   faceCostGrowth: 1.5
-  maxFaces: 20

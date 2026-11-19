@@ -4,7 +4,7 @@ namespace BrokenDice.Combat
 {
     /// <summary>
     /// Hasar formülü (oyun tasarım belgesindeki kural):
-    /// Hasar = (Taban 10 + Güç bonusu) × Zar Çarpanı × Eşya × Lütuf × Kader Payı × Kritik
+    /// Hasar = (10 + Güç) × Zar Çarpanı × Eşya × Lütuf × Kritik
     /// Zar Çarpanı = 1 + (sonuç − 1) × 0,2  → zar sonucu hasarın sadece bir etkenidir.
     /// </summary>
     public static class DamageCalculator
@@ -30,9 +30,8 @@ namespace BrokenDice.Combat
             float item = modifiers != null ? modifiers.ItemMultiplier : 1f;
             float buff = modifiers != null ? modifiers.BuffMultiplier : 1f;
             float crit = modifiers != null ? modifiers.CriticalMultiplier : 2f;
-            float fate = modifiers != null ? modifiers.FateMultiplier : 1f;
 
-            float damage = (BaseDamage + strength) * RollMultiplier(roll) * item * buff * fate;
+            float damage = (BaseDamage + strength) * RollMultiplier(roll) * item * buff;
             if (isCritical) damage *= crit;
 
             return Mathf.Max(1, Mathf.RoundToInt(damage));

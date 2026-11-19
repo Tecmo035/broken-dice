@@ -7,7 +7,7 @@ namespace BrokenDice.Sanctuary
     {
         Merchant = 0,   // Tüccar: kalıcı eşyalar
         Trainer = 1,    // Eğitmen: statlar
-        DiceMaster = 2, // Zar Ustası: yeni zar ve yüz yükseltme
+        DiceMaster = 2, // Zar Ustası: yüz yükseltme
         FacePowers = 3, // Tanrının Zarı: Yüz Gücü seçimi
     }
 

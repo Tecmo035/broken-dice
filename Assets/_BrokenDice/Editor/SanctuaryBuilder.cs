@@ -20,7 +20,7 @@ namespace BrokenDice.EditorTools
     ///
     /// - Tüccar: kalıcı eşya marketi (stat şartlı, 6 yuva)
     /// - Eğitmen: stat yükseltme
-    /// - Zar Ustası: yeni zar (+1 can) ve zarları tek tek +2 yüz yükseltme
+    /// - Zar Ustası: zarları tek tek yüz yükseltme (d4 → d6 → d8 → d10 → d12 → d20)
     /// Eşyalar ve fiyatlar Resources/Sanctuary/SanctuaryCatalog dosyasındadır (sadece yoksa oluşturulur; ayarların korunur).
     /// </summary>
     public static class SanctuaryBuilder
@@ -60,7 +60,7 @@ namespace BrokenDice.EditorTools
 
             Npc("Tuccar", "TÜCCAR", "Kalıcı eşyalar", SanctuaryRole.Merchant, new Vector3(-9f, 0f, -1f), npcMerchant, core.accent);
             Npc("Egitmen", "EĞİTMEN", "Stat yükselt", SanctuaryRole.Trainer, new Vector3(9f, 0f, -1f), npcTrainer, core.accent);
-            Npc("ZarUstasi", "ZAR USTASI", "Zar ve yüz", SanctuaryRole.DiceMaster, new Vector3(-5f, 0f, 6.5f), npcDice, core.accent);
+            Npc("ZarUstasi", "ZAR USTASI", "Yüz yükseltme", SanctuaryRole.DiceMaster, new Vector3(-5f, 0f, 6.5f), npcDice, core.accent);
             Portal(new Vector3(5f, 0f, 8f), doorMat, portalMat);
 
             GameObject player = (GameObject)PrefabUtility.InstantiatePrefab(playerPrefab);

@@ -6,57 +6,40 @@ using UnityEngine;
 namespace BrokenDice.UI
 {
     /// <summary>
-    /// Zar Ustası: iki iş yapar.
-    ///   1) Yeni zar: maksimum zar (can) +1, en fazla 6. Yeni zar d6 gelir.
-    ///   2) Yüz yükseltme: oyuncu hangi zarı yükselteceğini kendisi seçer; her yükseltme o zara +2 yüz verir
-    ///      (d6 → d8 → d10 ... → d20). Zarlar tek tek yükseltilir.
+    /// Zar Ustası: zar satmaz, yalnızca yüz yükseltir. Oyuncu hangi zarı yükselteceğini kendisi seçer;
+    /// her yükseltme o zarı Loadout.FaceSequence'taki bir sonraki yüze çıkarır (d4 → d6 → d8 → d10 → d12 → d20).
+    /// Yeni kalıcı zarlar başka yollardan gelir (Loadout.GrantPermanentDie).
     /// Yüz sayısı arttıkça zarın çarpanı yükselir (d20'de ×4,8'e kadar) ama kritik (en yüksek yüz) gelmesi zorlaşır.
     /// </summary>
     public class DiceMasterScreen : SanctuaryScreen
     {
         private static readonly Color DieColor = new Color(0.95f, 0.76f, 0.31f);
-        private static readonly Color NewDieColor = new Color(0.9f, 0.9f, 0.85f);
 
         private SanctuaryCatalog Catalog => SanctuaryCatalog.Instance;
-        private int MaxFaces => Catalog != null ? Catalog.maxFaces : 20;
 
         protected override string Title => "ZAR USTASI";
 
-        // Kart 0: yeni zar · Kart 1..n: sahip olunan zarlar
+        // Kart i = zar i
         protected override void BuildCards()
         {
-            int max = Loadout.MaxDice;
-            int newCost = Catalog != null ? Catalog.NewDieCost(max) : -1;
-            BoonCardView add = AddCard();
-            if (add != null)
-            {
-                bool atCap = newCost < 0;
-                add.BindCustom("YENİ ZAR",
-                    atCap ? "Tavan: 6 zar" : $"Maksimum zar {max} → {max + 1}",
-                    atCap ? "Daha fazla zar taşıyamazsın." : "Bir can daha. Yeni zar d6 olarak gelir; Zar Ustası'ndan ayrıca yükseltilebilir.",
-                    "Zarcı'nın ruhu her zarda biraz daha sağlam.", NewDieColor, atCap);
-            }
-
             for (int i = 0; i < Loadout.DieFaces.Count; i++)
             {
                 BoonCardView card = AddCard();
                 if (card == null) continue;
                 int faces = Loadout.DieFaces[i];
-                bool atCap = faces + Loadout.FaceStep > MaxFaces;
-                string req = atCap ? $"d{faces} · en yüksek" : $"d{faces} → d{faces + Loadout.FaceStep}";
+                int next = Loadout.NextFace(faces);
+                bool atCap = next < 0;
+                string req = atCap ? $"d{faces} · Tavan" : $"d{faces} → d{next}";
                 string desc = $"Atış aralığı 1–{faces}\nEn yüksek çarpan ×{1f + (faces - 1) * 0.2f:0.0}" +
-                              (atCap ? "" : $"\n<color=#f2c24f>Yükseltince ×{1f + (faces + Loadout.FaceStep - 1) * 0.2f:0.0}</color>");
+                              (atCap ? "" : $"\n<color=#f2c24f>Yükseltince ×{1f + (next - 1) * 0.2f:0.0}</color>");
                 card.BindCustom($"ZAR {i + 1} · d{faces}", req, desc, "", DieColor, atCap);
             }
         }
 
         protected override string CardHint(int index)
         {
-            if (Catalog == null) return "";
-            if (index == 0) return Price(Catalog.NewDieCost(Loadout.MaxDice));
-            int die = index - 1;
-            if (die < 0 || die >= Loadout.DieFaces.Count) return "";
-            int cost = Catalog.FaceUpgradeCost(Loadout.DieFaces[die]);
+            if (Catalog == null || index < 0 || index >= Loadout.DieFaces.Count) return "";
+            int cost = Catalog.FaceUpgradeCost(Loadout.DieFaces[index]);
             return cost < 0 ? "" : "Yükselt · " + Price(cost);
         }
 
@@ -72,29 +55,16 @@ namespace BrokenDice.UI
 
         protected override void OnConfirm(int index)
         {
-            if (Catalog == null) return;
+            if (Catalog == null || index < 0 || index >= Loadout.DieFaces.Count) return;
 
-            if (index == 0)
-            {
-                int cost = Catalog.NewDieCost(Loadout.MaxDice);
-                if (cost < 0) { Deny(index, "Zar tavanına ulaştın."); return; }
-                if (!Currency.TrySpend(cost)) { Deny(index, $"Yeterli Kırıntı yok ({Currency.Amount}/{cost})."); return; }
-                Loadout.AddDie();
-                AfterPurchase();
-                Success(index, $"Yeni zar! Artık {Loadout.MaxDice} zarın var.");
-                return;
-            }
-
-            int die = index - 1;
-            if (die < 0 || die >= Loadout.DieFaces.Count) return;
-            int faces = Loadout.DieFaces[die];
+            int faces = Loadout.DieFaces[index];
             int upgradeCost = Catalog.FaceUpgradeCost(faces);
-            if (upgradeCost < 0) { Deny(index, $"Bu zar zaten d{faces}."); return; }
+            if (upgradeCost < 0) { Deny(index, $"Bu zar zaten d{faces}: tavan."); return; }
             if (!Currency.TrySpend(upgradeCost)) { Deny(index, $"Yeterli Kırıntı yok ({Currency.Amount}/{upgradeCost})."); return; }
 
-            Loadout.UpgradeFace(die, MaxFaces);
+            Loadout.UpgradeFace(index);
             AfterPurchase();
-            Success(index, $"Zar {die + 1}: d{faces} → d{Loadout.DieFaces[die]}");
+            Success(index, $"Zar {index + 1}: d{faces} → d{Loadout.DieFaces[index]}");
         }
 
         /// <summary>Oyuncunun elindeki zarlar yeni duruma göre yeniden kurulur ve kaydedilir.</summary>

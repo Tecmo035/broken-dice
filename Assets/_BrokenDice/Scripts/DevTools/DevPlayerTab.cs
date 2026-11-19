@@ -1,17 +1,16 @@
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 using System.Collections.Generic;
 using BrokenDice.Core;
-using BrokenDice.Dice;
 using BrokenDice.Player;
-using BrokenDice.Sanctuary;
-using UnityEngine;
+using BrokenDice.Rooms;
 
 namespace BrokenDice.DevTools
 {
     /// <summary>
     /// OYUNCU sekmesi.
     ///   Oturumluk (kayda yazılmaz): ölümsüzlük, zar sayısı, her zar için bir yüz satırı ("Zar 1 ‹ d6 ›"), tam iyileş.
-    ///   KALICI (kayda yazılır): +1000 Kırıntı, dört stat.
+    ///   KALICI (kayda yazılır): +1000 Kırıntı, dört stat. Dayanıklılık 10/15 eşiklerinde kalıcı zar verir
+    ///   (Loadout'a eklenir, stat düşürülse de geri alınmaz).
     ///
     /// Zar satırlarının sırası panelin kendi listesinden gelir (DevSession.DiceOverride, sıralanmamış).
     /// DiceHand zarları kendi içinde büyükten küçüğe sıralar; panel o sırayı kullansaydı yüz değişince
@@ -24,8 +23,6 @@ namespace BrokenDice.DevTools
 
         /// <summary>"Hepsini d6 yap" düğmesinin yüzü.</summary>
         private const int ResetFaces = 6;
-
-        private static List<int> faceOptions;
 
         public string Title => "OYUNCU";
 
@@ -55,11 +52,15 @@ namespace BrokenDice.DevTools
             foreach (StatType stat in PlayerStats.All)
             {
                 StatType s = stat;
-                view.AddOption($"{PlayerStats.DisplayName(s)}  {DevPanelView.PermanentTag}", () => PlayerStats.Get(s).ToString(), d =>
+                // Dayanıklılık satırında kalıcı zar uyarısı
+                string note = s == StatType.Vitality ? "  · 10/15: kalıcı zar verir, geri alınmaz" : "";
+                view.AddOption($"{PlayerStats.DisplayName(s)}{note}  {DevPanelView.PermanentTag}", () => PlayerStats.Get(s).ToString(), d =>
                 {
-                    // Taban değerin (5) altına inmez
+                    int diceBefore = Loadout.DieFaces.Count;
+                    // Taban değerin (5) altına inmez; Dayanıklılık eşiğindeyse kalıcı zar burada Loadout'a eklenir
                     PlayerStats.Set(s, PlayerStats.Get(s) + d);
                     SaveSystem.Save();
+                    if (Loadout.DieFaces.Count > diceBefore) OnPermanentDieGranted(panel);
                 });
             }
         }
@@ -71,7 +72,7 @@ namespace BrokenDice.DevTools
             view.AddHeader(() => DiceSummary(player));
             if (!player.Dice.IsAlive) return;
 
-            view.AddOption("Zar sayısı", () => $"{DisplayFaces(player).Count} / {DiceHand.AbsoluteMaxDice}", d =>
+            view.AddOption("Zar sayısı", () => $"{DisplayFaces(player).Count} / {Loadout.AbsoluteMaxDice}", d =>
             {
                 if (ChangeDiceCount(player, d)) panel.Rebuild(true); // Satırlar eklenip silinir
             });
@@ -101,31 +102,12 @@ namespace BrokenDice.DevTools
             });
         }
 
-        /// <summary>
-        /// Oyunun desteklediği yüzler: Loadout.StartingFaces'ten Loadout.FaceStep adımıyla Zar Ustası'nın
-        /// tavanına (SanctuaryCatalog.maxFaces, yoksa 20 — DiceMasterScreen ile aynı) kadar.
-        /// </summary>
-        private static List<int> FaceOptions
-        {
-            get
-            {
-                if (faceOptions != null) return faceOptions;
-                SanctuaryCatalog catalog = SanctuaryCatalog.Instance;
-                int max = catalog != null ? catalog.maxFaces : 20;
-                int step = Mathf.Max(1, Loadout.FaceStep);
-                faceOptions = new List<int>();
-                for (int f = Loadout.StartingFaces; f <= max; f += step) faceOptions.Add(f);
-                if (faceOptions.Count == 0) faceOptions.Add(Loadout.StartingFaces);
-                return faceOptions;
-            }
-        }
-
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() => faceOptions = null;
+        /// <summary>Oyunun desteklediği yüzler: doğrudan Loadout.FaceSequence (Zar Ustası ile aynı tek kaynak).</summary>
+        private static IReadOnlyList<int> FaceOptions => Loadout.FaceSequence;
 
         /// <summary>
         /// Panelde gösterilen zar sırası. Paneldeki liste oyuncunun zarlarıyla aynı yüzleri taşıyorsa o sıra,
-        /// değilse (örn. Zar Ustası'ndan zar alındı) oyuncunun zarları. Her çağrıda yeni bir kopya döner.
+        /// değilse (örn. Eğitmen'den Dayanıklılık zarı geldi ya da Zar Ustası'nda yüz yükseltildi) oyuncunun zarları. Her çağrıda yeni bir kopya döner.
         /// </summary>
         private static List<int> DisplayFaces(PlayerRoot player)
         {
@@ -148,8 +130,9 @@ namespace BrokenDice.DevTools
         /// <summary>Yüzü bir sonraki/önceki desteklenen yüze geçirir (başa/sona döner).</summary>
         private static int Step(int faces, int delta)
         {
-            List<int> options = FaceOptions;
-            int index = options.IndexOf(faces);
+            IReadOnlyList<int> options = FaceOptions;
+            int index = -1;
+            for (int i = 0; i < options.Count; i++) if (options[i] == faces) { index = i; break; }
             if (index >= 0) return options[(index + delta + options.Count) % options.Count];
 
             // Listede olmayan yüz: yöne göre en yakın desteklenen yüz
@@ -173,7 +156,7 @@ namespace BrokenDice.DevTools
         private static bool ChangeDiceCount(PlayerRoot player, int delta)
         {
             List<int> faces = DisplayFaces(player);
-            if (delta > 0 && faces.Count < DiceHand.AbsoluteMaxDice) faces.Add(AddedDieFaces);
+            if (delta > 0 && faces.Count < Loadout.AbsoluteMaxDice) faces.Add(AddedDieFaces);
             // Son satırdaki zar çıkarılır, en az bir zar kalır
             else if (delta < 0 && faces.Count > 1) faces.RemoveAt(faces.Count - 1);
             else return false;
@@ -203,6 +186,20 @@ namespace BrokenDice.DevTools
             if (player == null || player.Dice == null || !player.Dice.IsAlive) return;
             player.Dice.ClearCracked(false);
             while (player.Dice.AddDie()) { }
+        }
+
+        /// <summary>
+        /// Panelden stat değişince Loadout'a kalıcı zar eklendi. Zindan dışındaysa Eğitmen'deki gibi el yeniden kurulur
+        /// ve panel satırları yenilenir. Zindan içindeyse koşu bozulmaz: zar bir sonraki zindan başında gelir.
+        /// Panelden zar listesi ayarlıysa (DevSession.DiceOverride) oturumluk ayar korunur; yeni zar "Kayda dön" ile görünür.
+        /// </summary>
+        private static void OnPermanentDieGranted(DevPanel panel)
+        {
+            PlayerRoot player = PlayerRoot.Instance;
+            if (DungeonRun.Current != null || DevSession.DiceOverride != null) return;
+            if (player == null || player.Dice == null || !player.Dice.IsAlive) return;
+            player.Dice.BuildFromLoadout();
+            if (panel != null) panel.Rebuild(true);
         }
 
         /// <summary>Panelden ayarlanan zar listesini bırakır, zarları kayıttaki (Loadout) listeye göre yeniden kurar.</summary>

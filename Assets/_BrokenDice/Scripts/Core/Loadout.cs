@@ -5,18 +5,23 @@ using BrokenDice.Boons;
 namespace BrokenDice.Core
 {
     /// <summary>
-    /// Oyuncunun Sığınak'ta kalıcı olarak satın aldığı her şey:
-    /// - Zarlar: her zarın kendi yüz sayısı vardır (d6, d8, d10...). Zar sayısı = maksimum zar (can).
+    /// Oyuncunun Sığınak'ta kalıcı olarak kazandığı her şey:
+    /// - Zarlar: her zarın kendi yüz sayısı vardır (d4, d6, d8, d10, d12, d20). Zar sayısı = maksimum zar (can).
     /// - Kalıcı eşyalar: sahip olunanlar ve zindana takılı girilenler (6 yuva).
     /// Zindan içinde değişmez; DiceHand ve BoonInventory zindan başında buradan okur.
     /// </summary>
     public static class Loadout
     {
         public const int StartingDice = 1;
-        public const int AbsoluteMaxDice = 6;
+        public const int AbsoluteMaxDice = 5;
         public const int StartingFaces = 4;
-        /// <summary>Zar Ustası her yükseltmede yüzü bu kadar artırır (d6 → d8 → d10...).</summary>
-        public const int FaceStep = 2;
+
+        /// <summary>
+        /// Oyunun desteklediği yüz sayıları, küçükten büyüğe. Tek kaynak: Zar Ustası yükseltmeleri,
+        /// geliştirici paneli ve kayıt düzeltmesi bu sırayı kullanır. Son eleman yüz tavanıdır (d20).
+        /// Değiştirmeyin (dizi okunur kabul edilir).
+        /// </summary>
+        public static readonly int[] FaceSequence = { 4, 6, 8, 10, 12, 20 };
 
         /// <summary>Her zarın yüz sayısı. Uzunluğu maksimum zar sayısıdır.</summary>
         public static readonly List<int> DieFaces = new List<int> { StartingFaces };
@@ -29,22 +34,59 @@ namespace BrokenDice.Core
         /// <summary>Herhangi bir değişiklikte (Sığınak ekranları ve oyuncu kendini yeniler).</summary>
         public static event Action Changed;
 
+        // ---------------------------------------------------------------- Yüz sırası
+
+        /// <summary>
+        /// Yüzü sıradaki en yakın küçük-eşit değere oturtur (d14/d16/d18 → d12, d7 → d6, 25 → 20).
+        /// İlk elemandan küçükse ilk eleman (d4).
+        /// </summary>
+        public static int SnapFace(int faces)
+        {
+            int result = FaceSequence[0];
+            foreach (int f in FaceSequence) if (f <= faces) result = f;
+            return result;
+        }
+
+        /// <summary>Yüzün sıradaki indeksi (önce SnapFace uygulanır). d4 = 0 ... d20 = 5.</summary>
+        public static int FaceIndex(int faces) => Array.IndexOf(FaceSequence, SnapFace(faces));
+
+        /// <summary>Bir sonraki yüz (önce SnapFace uygulanır). Tavandaysa (d20) -1.</summary>
+        public static int NextFace(int faces)
+        {
+            int index = FaceIndex(faces);
+            return index + 1 < FaceSequence.Length ? FaceSequence[index + 1] : -1;
+        }
+
         // ---------------------------------------------------------------- Zar
 
-        /// <summary>Yeni bir d6 zar ekler. Tavandaysa false.</summary>
-        public static bool AddDie()
+        /// <summary>
+        /// Kalıcı zar eklemenin TEK yolu. Yüz SnapFace'ten geçer. Tavandaysa (AbsoluteMaxDice) false.
+        /// Dayanıklılık eşikleri ve ileride hikâye zarları (1-1 sonu, Zar Ustası 1-9) bunu kullanır.
+        /// Kaydetmez: kaydetmek çağıranın işidir.
+        /// </summary>
+        /// <param name="faces">Yeni zarın yüz sayısı.</param>
+        /// <param name="source">Zarın kaynağı (log için, örn. "Dayanıklılık 10").</param>
+        public static bool GrantPermanentDie(int faces, string source)
         {
-            if (DieFaces.Count >= AbsoluteMaxDice) return false;
-            DieFaces.Add(StartingFaces);
+            if (DieFaces.Count >= AbsoluteMaxDice)
+            {
+                UnityEngine.Debug.Log($"[Broken Dice] Kalıcı zar verilemedi ({source}): zar tavanı {AbsoluteMaxDice}.");
+                return false;
+            }
+            int snapped = SnapFace(faces);
+            DieFaces.Add(snapped);
+            UnityEngine.Debug.Log($"[Broken Dice] Kalıcı zar kazanıldı ({source}): d{snapped}. Zar sayısı {DieFaces.Count}/{AbsoluteMaxDice}.");
             Changed?.Invoke();
             return true;
         }
 
-        /// <summary>Seçilen zarın yüzünü +2 artırır.</summary>
-        public static bool UpgradeFace(int index, int maxFaces)
+        /// <summary>Seçilen zarın yüzünü sıradaki yüze çıkarır (d4 → d6 → ... → d12 → d20). Tavandaysa false.</summary>
+        public static bool UpgradeFace(int index)
         {
-            if (index < 0 || index >= DieFaces.Count || DieFaces[index] + FaceStep > maxFaces) return false;
-            DieFaces[index] += FaceStep;
+            if (index < 0 || index >= DieFaces.Count) return false;
+            int next = NextFace(DieFaces[index]);
+            if (next < 0) return false;
+            DieFaces[index] = next;
             Changed?.Invoke();
             return true;
         }
@@ -79,10 +121,14 @@ namespace BrokenDice.Core
 
         // ---------------------------------------------------------------- Kayıt
 
+        /// <summary>
+        /// Kayıttan yükler ve düzeltir: tavanı aşan zarlar atılır (ilk AbsoluteMaxDice tutulur),
+        /// her yüz sıraya oturtulur (SnapFace, örn. d14 → d12), en az StartingDice zar kalır.
+        /// </summary>
         public static void Load(IEnumerable<int> faces, IEnumerable<RelicDefinition> owned, IEnumerable<RelicDefinition> equipped)
         {
             DieFaces.Clear();
-            if (faces != null) foreach (int f in faces) if (DieFaces.Count < AbsoluteMaxDice) DieFaces.Add(Math.Max(StartingFaces, f));
+            if (faces != null) foreach (int f in faces) if (DieFaces.Count < AbsoluteMaxDice) DieFaces.Add(SnapFace(f));
             while (DieFaces.Count < StartingDice) DieFaces.Add(StartingFaces);
 
             OwnedRelics.Clear();

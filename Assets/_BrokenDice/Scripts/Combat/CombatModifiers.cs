@@ -13,7 +13,6 @@ namespace BrokenDice.Combat
         [SerializeField, Tooltip("Güç statından gelen taban hasar bonusu (taban 10'a eklenir).")] private float strengthBonus = 0f;
         [SerializeField, Tooltip("Eşyalardan gelen toplam hasar çarpanı.")] private float itemMultiplier = 1f;
         [SerializeField, Tooltip("Lütuflardan gelen toplam hasar çarpanı.")] private float buffMultiplier = 1f;
-        [SerializeField, Tooltip("Kader Payı: geri alınan yüzlerden gelen kalıcı hasar çarpanı.")] private float fateMultiplier = 1f;
         [SerializeField, Tooltip("Kritik vuruş çarpanı.")] private float criticalMultiplier = 2f;
         [SerializeField, Tooltip("Kritik için en yüksek yüzden kaç aşağısı da sayılsın (0 = sadece en yüksek).")] private int critFaceBonus = 0;
         [SerializeField, Tooltip("Zarın atabileceği en düşük sonuç.")] private int minRoll = 1;
@@ -36,7 +35,6 @@ namespace BrokenDice.Combat
         public float StrengthBonus { get; set; }
         public float ItemMultiplier { get; set; }
         public float BuffMultiplier { get; set; }
-        public float FateMultiplier { get; set; }
         public float CriticalMultiplier { get; set; }
         public int CritFaceBonus { get; set; }
         public int MinRoll { get; set; }
@@ -73,7 +71,6 @@ namespace BrokenDice.Combat
             StrengthBonus = strengthBonus;
             ItemMultiplier = itemMultiplier;
             BuffMultiplier = buffMultiplier;
-            FateMultiplier = fateMultiplier;
             CriticalMultiplier = criticalMultiplier;
             CritFaceBonus = critFaceBonus;
             MinRoll = minRoll;

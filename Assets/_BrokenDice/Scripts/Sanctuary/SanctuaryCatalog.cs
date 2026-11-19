@@ -23,10 +23,8 @@ namespace BrokenDice.Sanctuary
         [Tooltip("Her seviyede fiyat artışı (1,15 = %15).")] public float statCostGrowth = 1.15f;
 
         [Header("Zar Ustası")]
-        [Tooltip("4., 5. ve 6. zarın fiyatları.")] public int[] newDieCosts = { 400, 900, 1800 };
-        [Tooltip("d6 → d8 yükseltmesinin fiyatı.")] public int faceBaseCost = 100;
-        [Tooltip("Her yüz kademesinde fiyat artışı.")] public float faceCostGrowth = 1.5f;
-        [Tooltip("Bir zarın çıkabileceği en yüksek yüz sayısı.")] public int maxFaces = 20;
+        [Tooltip("İlk yüz yükseltmesinin (d4 → d6) fiyatı.")] public int faceBaseCost = 100;
+        [Tooltip("Her yüz kademesinde fiyat artışı (sıra: d4 → d6 → d8 → d10 → d12 → d20).")] public float faceCostGrowth = 1.5f;
 
         private static SanctuaryCatalog instance;
 
@@ -48,20 +46,14 @@ namespace BrokenDice.Sanctuary
             return RoundPrice(statBaseCost * Mathf.Pow(statCostGrowth, steps));
         }
 
-        /// <summary>Yeni zarın fiyatı. Tavandaysa -1.</summary>
-        public int NewDieCost(int currentMax)
-        {
-            int index = currentMax - Loadout.StartingDice;
-            if (currentMax >= Loadout.AbsoluteMaxDice || newDieCosts == null || newDieCosts.Length == 0) return -1;
-            index = Mathf.Clamp(index, 0, newDieCosts.Length - 1);
-            return newDieCosts[index];
-        }
-
-        /// <summary>Verilen yüz sayısındaki zarı +2 yüze çıkarmanın fiyatı. Tavandaysa -1.</summary>
+        /// <summary>
+        /// Verilen yüz sayısındaki zarı sıradaki yüze (Loadout.NextFace) çıkarmanın fiyatı. Tavandaysa (d20) -1.
+        /// Kademe = Loadout.FaceIndex: d4 → d6 = 0, d6 → d8 = 1, ..., d12 → d20 = 4.
+        /// </summary>
         public int FaceUpgradeCost(int faces)
         {
-            if (faces + Loadout.FaceStep > maxFaces) return -1;
-            int step = Mathf.Max(0, (faces - Loadout.StartingFaces) / Loadout.FaceStep);
+            if (Loadout.NextFace(faces) < 0) return -1;
+            int step = Mathf.Max(0, Loadout.FaceIndex(faces));
             return RoundPrice(faceBaseCost * Mathf.Pow(faceCostGrowth, step));
         }
 

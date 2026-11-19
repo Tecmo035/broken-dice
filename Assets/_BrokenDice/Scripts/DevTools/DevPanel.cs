@@ -108,7 +108,7 @@ namespace BrokenDice.DevTools
             if (!open) return;
 
             // Zindana girildi/çıkıldı ya da oyuncu değişti: sekmenin yapısı değişir
-            // Zar sayısı başka yerden değişti (Zar Ustası, Kayda dön): zar satırları yeniden kurulur
+            // Zar sayısı başka yerden değişti (Dayanıklılık eşiği / hikâye zarı, Kayda dön): zar satırları yeniden kurulur
             bool hasRun = DungeonRun.Current != null;
             if (hasRun != hadRun || PlayerRoot.Instance != lastPlayer || DiceCount() != lastDiceCount) Rebuild(true);
 

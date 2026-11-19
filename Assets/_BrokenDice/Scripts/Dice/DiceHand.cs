@@ -26,7 +26,7 @@ namespace BrokenDice.Dice
 
         [Header("Hasar alma")]
         [SerializeField, Tooltip("Vurulduktan sonraki dokunulmazlık süresi.")] private float invulnerabilityAfterHit = 0.6f;
-        [SerializeField, Tooltip("Çatlak zarın yerde kalma süresi.")] private float crackedDieLifetime = 5f;
+        [SerializeField, Tooltip("Çatlak zarın yerde kalma süresi.")] private float crackedDieLifetime = 3f;
         [SerializeField, Tooltip("Dokunulmazken yanıp sönme hızı.")] private float blinkRate = 14f;
         [SerializeField, Tooltip("Eldeki çatlak zar oyuncudan ne kadar uzağa fırlar (en az / en çok).")] private Vector2 crackKnockDistance = new Vector2(2.5f, 3.5f);
 
@@ -106,6 +106,9 @@ namespace BrokenDice.Dice
             slotFaces.AddRange(BrokenDice.Core.Loadout.DieFaces);
             if (slotFaces.Count == 0) slotFaces.Add(BrokenDice.Core.Loadout.StartingFaces);
             slotFaces.Sort((a, b) => b.CompareTo(a));
+            // Güvenlik: toplam zar asla tavanı (5) geçmez; fazlası HUD'da kayıp yuva gibi görünmesin diye atılır.
+            // Dayanıklılık zarları da Loadout.DieFaces içindedir, burada ayrıca bonus hesaplanmaz.
+            if (slotFaces.Count > AbsoluteMaxDice) slotFaces.RemoveRange(AbsoluteMaxDice, slotFaces.Count - AbsoluteMaxDice);
             maxDice = Mathf.Clamp(slotFaces.Count, 1, AbsoluteMaxDice);
 
             for (int i = 0; i < maxDice; i++) CreateDie(slotFaces[i]);

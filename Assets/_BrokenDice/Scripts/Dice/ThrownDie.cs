@@ -307,7 +307,7 @@ namespace BrokenDice.Dice
             float baseDamage = dash ? impactDamage : hitImpactDamage;
             float strengthScale = dash ? impactStrengthScale : hitImpactStrengthScale;
             float amount = baseDamage + (m != null ? m.StrengthBonus * strengthScale : 0f);
-            if (m != null) amount *= m.ItemMultiplier * m.BuffMultiplier * m.FateMultiplier;
+            if (m != null) amount *= m.ItemMultiplier * m.BuffMultiplier;
             int damage = Mathf.Max(1, Mathf.RoundToInt(amount));
 
             Vector3 point = targetTransform.position + Vector3.up * 1.6f;
@@ -646,7 +646,9 @@ namespace BrokenDice.Dice
             Vector3 from = transform.position;
             transform.position = Vector3.MoveTowards(transform.position, goal, currentReturnSpeed * dt);
 
-            // Geri çağrılan zar hiçbir şeye takılmaz
+            // Geri çağrılan zar hiçbir şeye takılmaz.
+            // Dönüşte kalkan teması SADECE TryStopAlongReturn'de ve sadece returnStrikes true iken (ıskalayan zar) olur;
+            // isabet sonrası dönen zar (returnStrikes false) kalkanın içinden geçer. Başka bir temas yolu yoktur.
             if (!recalled && TryStopAlongReturn(from, transform.position)) return;
 
             if (Vector3.Distance(transform.position, goal) <= catchRadius)

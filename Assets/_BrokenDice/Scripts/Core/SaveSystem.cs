@@ -33,6 +33,8 @@ namespace BrokenDice.Core
             public int agility = PlayerStats.StartingValue;
             public int intellect = PlayerStats.StartingValue;
             public int vitality = PlayerStats.StartingValue;
+            /// <summary>Dayanıklılık eşiklerinden tüketilen zar hakkı (eski kayıtlarda yok → 0, Load göç yapar).</summary>
+            public int vitalityDiceGranted;
             public List<int> dieFaces = new List<int>();
             public List<string> ownedRelics = new List<string>();
             public List<string> equippedRelics = new List<string>();
@@ -69,6 +71,7 @@ namespace BrokenDice.Core
                     agility = PlayerStats.Agility,
                     intellect = PlayerStats.Intellect,
                     vitality = PlayerStats.Vitality,
+                    vitalityDiceGranted = PlayerStats.VitalityDiceGranted,
                     dieFaces = new List<int>(Loadout.DieFaces),
                 };
                 foreach (BoonDefinition p in GameProgress.FacePowers) if (p != null) d.facePowers.Add(p.name);
@@ -105,6 +108,7 @@ namespace BrokenDice.Core
 
             Currency.Load(d.currency);
             PlayerStats.Load(d.strength, d.agility, d.intellect, d.vitality);
+            PlayerStats.LoadVitalityDiceGranted(d.vitalityDiceGranted);
             GameProgress.Load(d.highestUnlocked, d.shards, ResolveFacePowers(d.facePowers), ResolveFacePowers(d.chosenFacePowers));
 
             SanctuaryCatalog catalog = SanctuaryCatalog.Instance;
@@ -116,7 +120,35 @@ namespace BrokenDice.Core
                 foreach (string n in d.equippedRelics) { RelicDefinition r = catalog.FindRelic(n); if (r != null) equipped.Add(r); }
             }
             Loadout.Load(d.dieFaces, owned, equipped);
+
+            // Loadout.Load kaydı düzeltti mi? (tavanı aşan zarlar atıldı / yüzler sıraya oturtuldu)
+            bool diceFixed = !SameList(d.dieFaces, Loadout.DieFaces);
+            if (diceFixed)
+                Debug.Log($"[Broken Dice] Kayıttaki zarlar düzeltildi: [{Join(d.dieFaces)}] → [{Join(Loadout.DieFaces)}].");
+
+            // Göç: statlar ve Loadout yüklendikten SONRA Dayanıklılık eşiklerinin zarlarını ver
+            // (eski kayıtta Dayanıklılık ≥10 ama sayaç 0 olabilir). Sayaç değiştiyse (zar eklendi ya da tavan
+            // doluyken eşik tüketildi) kaydı hemen güncelle.
+            PlayerStats.SyncVitalityDice();
+            bool counterChanged = PlayerStats.VitalityDiceGranted != d.vitalityDiceGranted;
+            if (counterChanged)
+                Debug.Log($"[Broken Dice] Dayanıklılık zarı sayacı güncellendi: {d.vitalityDiceGranted} → {PlayerStats.VitalityDiceGranted}.");
+
+            // Tek kayıt yazımı. Save, Load'u çağırmaz; özyineleme yok.
+            if (diceFixed || counterChanged) Save();
         }
+
+        /// <summary>İki zar listesi aynı sırada aynı yüzleri mi taşıyor? (null boş liste sayılır)</summary>
+        private static bool SameList(List<int> a, List<int> b)
+        {
+            int countA = a != null ? a.Count : 0;
+            int countB = b != null ? b.Count : 0;
+            if (countA != countB) return false;
+            for (int i = 0; i < countA; i++) if (a[i] != b[i]) return false;
+            return true;
+        }
+
+        private static string Join(List<int> faces) => faces != null ? string.Join(", ", faces) : "";
 
         /// <summary>Kaydı siler ve her şeyi başlangıca döndürür.</summary>
         public static void Delete()
