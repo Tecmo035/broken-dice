@@ -24,6 +24,7 @@ namespace BrokenDice.Rooms
         [SerializeField, Tooltip("İsteğe bağlı: elle hazırlanmış bir zindan dosyası. Doluysa numara yerine bu oynanır.")] private DungeonDefinition defaultDungeon;
         [SerializeField] private float fadeTime = 0.35f;
         [SerializeField, Tooltip("Sığınak sahnesinin adı. Build Settings'te yoksa zindan sıradaki zindanla baştan başlar.")] private string sanctuarySceneName = "Sanctuary";
+        [SerializeField, Tooltip("Oyuncu bu yüksekliğin altına düşerse odanın giriş noktasına ışınlanır.")] private float fallResetY = -5f;
 
         public static DungeonRun Current { get; private set; }
 
@@ -49,6 +50,24 @@ namespace BrokenDice.Rooms
             RunStats.EndRun("Bırakıldı");
             if (Current == this) Current = null;
             DifficultySettings.Current = DifficultySettings.Default;
+        }
+
+        private void Update()
+        {
+            if (transitioning || CurrentRoom == null) return;
+
+            PlayerRoot player = PlayerRoot.Instance;
+            if (player == null || player.transform.position.y >= fallResetY) return;
+
+            Transform entry = CurrentRoom.EntryPoint;
+            if (entry == null) return;
+
+            // Güvenlik ağı: oyuncu herhangi bir nedenle haritanın altına düşerse hasarsız girişe döndürülür
+            float fallY = player.transform.position.y;
+            player.Motor.Teleport(entry.position);
+            player.transform.rotation = Quaternion.LookRotation(entry.forward, Vector3.up);
+            if (IsometricCameraRig.Main != null) IsometricCameraRig.Main.SnapToTarget();
+            Debug.LogWarning($"[Broken Dice] Oyuncu haritanın altına düştü (y={fallY:F2}, oda: {CurrentRoom.name}); giriş noktasına ışınlandı.", this);
         }
 
         private IEnumerator Start()
@@ -178,7 +197,11 @@ namespace BrokenDice.Rooms
 
             transitioning = true;
             PlayerRoot player = PlayerRoot.Instance;
-            if (player != null) player.Input.Locked = true;
+            if (player != null)
+            {
+                player.Input.Locked = true;
+                player.Motor.Frozen = true;
+            }
 
             if (fade) yield return ScreenFader.FadeOut(fadeTime);
 
@@ -204,6 +227,7 @@ namespace BrokenDice.Rooms
             {
                 Transform entry = CurrentRoom.EntryPoint;
                 player.Motor.Teleport(entry.position);
+                player.Motor.Frozen = false;
                 player.transform.rotation = Quaternion.LookRotation(entry.forward, Vector3.up);
                 if (IsometricCameraRig.Main != null) IsometricCameraRig.Main.SnapToTarget();
             }

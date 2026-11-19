@@ -384,7 +384,7 @@ namespace BrokenDice.EditorTools
             so.FindProperty("blocker").objectReferenceValue = blocker;
             so.FindProperty("sign").objectReferenceValue = signRenderer;
             so.FindProperty("passPoint").objectReferenceValue = pass;
-            so.FindProperty("passRadius").floatValue = 1.2f;
+            so.FindProperty("passHalfWidth").floatValue = GapWidth / 2f; // Geçiş çizgisi kapının bütün genişliğini kapsar
             so.ApplyModifiedPropertiesWithoutUndo();
             return component;
         }

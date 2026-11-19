@@ -77,6 +77,9 @@ namespace BrokenDice.Player
         /// <summary>Oyuncunun şu anki yatay hızı.</summary>
         public Vector3 Velocity { get; private set; }
 
+        /// <summary>Oda geçişi gibi durumlarda true: yürüme, dash ve yerçekimi uygulanmaz.</summary>
+        public bool Frozen { get; set; }
+
         /// <summary>Kaçınma başladığında çağrılır.</summary>
         public event Action Dashed;
 
@@ -121,6 +124,17 @@ namespace BrokenDice.Player
         private void Update()
         {
             if (viewCamera == null) viewCamera = Camera.main;
+
+            if (Frozen)
+            {
+                // Geçiş sırasında süren dash ve yerçekimi durdurulur; hak dolumu geçiş bitince kaldığı yerden devam eder
+                if (dashTimer > 0f) dashTimer = 0f;
+                dashBufferTimer = 0f;
+                verticalVelocity = 0f;
+                Velocity = Vector3.zero;
+                UpdateEnemyGhosting();
+                return;
+            }
 
             float dt = Time.deltaTime;
             Vector3 moveDirection = GetCameraRelativeMove();

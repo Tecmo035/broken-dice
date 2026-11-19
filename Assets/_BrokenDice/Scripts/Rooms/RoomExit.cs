@@ -12,8 +12,8 @@ namespace BrokenDice.Rooms
     {
         [SerializeField, Tooltip("Kilitliyken kapıyı kapatan duvar parçası.")] private GameObject blocker;
         [SerializeField, Tooltip("Kapının üstünde parlayan kader işareti.")] private Renderer sign;
-        [SerializeField, Tooltip("Oyuncunun bu noktaya gelince geçmiş sayıldığı yer.")] private Transform passPoint;
-        [SerializeField] private float passRadius = 1.4f;
+        [SerializeField, Tooltip("Geçiş çizgisinin yeri; oyuncu bu noktanın z'sini kapı genişliği içinde geçince geçmiş sayılır.")] private Transform passPoint;
+        [SerializeField, Tooltip("Geçiş çizgisinin yarı genişliği (kapı boşluğu 4 birim → 2).")] private float passHalfWidth = 2f;
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
@@ -85,9 +85,10 @@ namespace BrokenDice.Rooms
             PlayerRoot player = PlayerRoot.Instance;
             if (player == null || passPoint == null) return;
 
-            Vector3 a = player.transform.position; a.y = 0f;
-            Vector3 b = passPoint.position; b.y = 0f;
-            if (Vector3.Distance(a, b) <= passRadius)
+            // Mesafe dairesi yerine kapı yerel uzayında çizgiyi geçme kontrolü (kenardan geçiş veya yüksek hızda kaçırmayı önler)
+            Vector3 localPlayer = transform.InverseTransformPoint(player.transform.position);
+            float passZ = transform.InverseTransformPoint(passPoint.position).z;
+            if (localPlayer.z >= passZ && Mathf.Abs(localPlayer.x) <= passHalfWidth)
             {
                 used = true;
                 onPassed?.Invoke(this);
