@@ -9,8 +9,20 @@ namespace BrokenDice.Core
     /// </summary>
     public static class GameProgress
     {
+        /// <summary>İlk hikâye zarını veren zindan numarası (1-1).</summary>
+        public const int FirstStoryDieDungeonNumber = 1;
+
+        /// <summary>1-1 ilk kez bitirildiğinde verilen kalıcı hikâye zarının yüz sayısı (d4).</summary>
+        public const int FirstStoryDieFaces = 4;
+
+        /// <summary>1-1 hikâye zarının Loadout kaynak etiketi.</summary>
+        public const string FirstStoryDieSource = "1-1 hikâye zarı";
+
         /// <summary>Açık olan en yüksek zindan numarası (1'den başlar).</summary>
         public static int HighestUnlockedDungeon { get; private set; } = 1;
+
+        /// <summary>1-1 ilk kez bitirildiğinde verilen kalıcı hikâye zarı daha önce verildi mi? (SaveSystem ile saklanır.)</summary>
+        public static bool FirstDungeonDieGranted { get; private set; }
 
         /// <summary>Parçası alınmış diyarlar (diyar numarası).</summary>
         public static readonly HashSet<int> Shards = new HashSet<int>();
@@ -66,23 +78,72 @@ namespace BrokenDice.Core
 
         public static event Action Changed;
 
-        /// <summary>Zindan bitince çağrılır: sıradaki açılır, boss zindanıysa parça eklenir.</summary>
-        public static void CompleteDungeon(int dungeonNumber, bool isBoss, int realmIndex)
+        /// <summary>
+        /// Verilen koşullarda 1-1 ilk bitiriş hikâye zarının verilip verilmeyeceğini belirleyen saf karar yardımcısı.
+        /// MonoBehaviour gerektirmez; EditMode testlerinden doğrudan çağrılabilir.
+        /// </summary>
+        public static bool ShouldGrantFirstDungeonDie(int dungeonNumber, bool alreadyGranted, bool isDevRun, int currentDiceCount)
         {
+            if (isDevRun) return false;
+            if (alreadyGranted) return false;
+            if (dungeonNumber != FirstStoryDieDungeonNumber) return false;
+            return currentDiceCount < Loadout.AbsoluteMaxDice;
+        }
+
+        /// <summary>
+        /// 1-1 ilk kez normal koşuda bitirildiğinde <see cref="Loadout.GrantPermanentDie"/> ile kalıcı d4 ekler
+        /// ve tek seferlik bayrağı işaretler. Geliştirici koşusunda zar vermez ve bayrağı değiştirmez.
+        /// Zar tavanı doluyken zar eklenmez (false döner) ancak 1-1 hakkı tüketilmiş sayılır.
+        /// Kaydetmez: kaydetmek çağıranın işidir.
+        /// </summary>
+        /// <returns>Zar gerçekten Loadout'a eklendiyse true.</returns>
+        public static bool TryGrantFirstDungeonDie(int dungeonNumber, bool isDevRun = false)
+        {
+            bool granted = GrantFirstDungeonDieCore(dungeonNumber, isDevRun, out bool flagChanged);
+            if (flagChanged) Changed?.Invoke();
+            return granted;
+        }
+
+        /// <summary>
+        /// Zindan bitince çağrılır: sıradaki açılır, boss zindanıysa parça eklenir,
+        /// 1-1 ilk kez normal koşuda bitirildiyse 2. kalıcı zar verilir.
+        /// Geliştirici koşusunda ilerleme ve hikâye zarı yazılmaz.
+        /// </summary>
+        /// <returns>Bu bitirişte 1-1 hikâye zarı gerçekten verildiyse true.</returns>
+        public static bool CompleteDungeon(int dungeonNumber, bool isBoss, int realmIndex, bool isDevRun = false)
+        {
+            if (isDevRun) return false;
             if (dungeonNumber + 1 > HighestUnlockedDungeon) HighestUnlockedDungeon = dungeonNumber + 1;
             if (isBoss) Shards.Add(realmIndex);
+
+            bool grantedFirstDie = GrantFirstDungeonDieCore(dungeonNumber, isDevRun, out _);
             Changed?.Invoke();
+            return grantedFirstDie;
+        }
+
+        private static bool GrantFirstDungeonDieCore(int dungeonNumber, bool isDevRun, out bool flagChanged)
+        {
+            flagChanged = false;
+            if (isDevRun || FirstDungeonDieGranted || dungeonNumber != FirstStoryDieDungeonNumber)
+                return false;
+
+            bool granted = ShouldGrantFirstDungeonDie(dungeonNumber, FirstDungeonDieGranted, isDevRun, Loadout.MaxDice)
+                           && Loadout.GrantPermanentDie(FirstStoryDieFaces, FirstStoryDieSource);
+            FirstDungeonDieGranted = true;
+            flagChanged = true;
+            return granted;
         }
 
         public static bool IsUnlocked(int dungeonNumber) => dungeonNumber <= HighestUnlockedDungeon;
 
         /// <summary>Kayıttan yükleme.</summary>
         public static void Load(int highestUnlocked, IEnumerable<int> shards, IEnumerable<BrokenDice.Boons.BoonDefinition> facePowers,
-            IEnumerable<BrokenDice.Boons.BoonDefinition> chosen = null)
+            IEnumerable<BrokenDice.Boons.BoonDefinition> chosen = null, bool firstDungeonDieGranted = false)
         {
             ChosenFacePowers.Clear();
             if (chosen != null) foreach (var c in chosen) if (c != null && !ChosenFacePowers.Contains(c)) ChosenFacePowers.Add(c);
             HighestUnlockedDungeon = Math.Max(1, highestUnlocked);
+            FirstDungeonDieGranted = firstDungeonDieGranted;
             Shards.Clear();
             if (shards != null) foreach (int s in shards) Shards.Add(s);
             FacePowers.Clear();
@@ -90,6 +151,6 @@ namespace BrokenDice.Core
             Changed?.Invoke();
         }
 
-        public static void Reset() => Load(1, null, null);
+        public static void Reset() => Load(1, null, null, null, false);
     }
 }

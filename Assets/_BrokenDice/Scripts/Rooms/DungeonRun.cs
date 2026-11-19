@@ -25,6 +25,7 @@ namespace BrokenDice.Rooms
         [SerializeField] private float fadeTime = 0.35f;
         [SerializeField, Tooltip("Sığınak sahnesinin adı. Build Settings'te yoksa zindan sıradaki zindanla baştan başlar.")] private string sanctuarySceneName = "Sanctuary";
         [SerializeField, Tooltip("Oyuncu bu yüksekliğin altına düşerse odanın giriş noktasına ışınlanır.")] private float fallResetY = -5f;
+        [SerializeField, Tooltip("1-1 hikâye zarı kazanıldığında YENİ ZAR yazısının çıkmasından önceki bekleme (sn).")] private float newDieBannerDelay = 0.5f;
 
         public static DungeonRun Current { get; private set; }
 
@@ -255,6 +256,7 @@ namespace BrokenDice.Rooms
             if (devRun) BrokenDice.DevTools.DevSession.RestoreRunCurrency(false);
 #endif
 
+            bool grantedFirstDie = false;
             DamageNumbers.Show(textPos, "ZİNDAN TAMAMLANDI", UITextKey.Title, 0.7f, 30f);
             if (devRun)
             {
@@ -263,13 +265,21 @@ namespace BrokenDice.Rooms
             }
             else
             {
-                // Ödül: Kırıntı (+ boss zindanıysa parça)
+                // Ödül: Kırıntı (+ boss zindanıysa parça, 1-1 ilk bitirişte 2. kalıcı zar)
                 Currency.Add(Dungeon.completionCurrency);
                 yield return new WaitForSeconds(0.8f);
                 DamageNumbers.Show(textPos + Vector3.down * 0.6f, $"+{Dungeon.completionCurrency} KIRINTI", UITextKey.Currency, 1.2f, 30f);
 
                 int realmIndex = Dungeon.realm != null ? Dungeon.realm.realmIndex : 0;
-                GameProgress.CompleteDungeon(Dungeon.number, Dungeon.isBossDungeon, realmIndex);
+                grantedFirstDie = GameProgress.CompleteDungeon(Dungeon.number, Dungeon.isBossDungeon, realmIndex, devRun);
+            }
+
+            if (grantedFirstDie)
+            {
+                // Kalıcı 1-1 hikâye zarı gerçekten verildiyse ekranda "YENİ ZAR" vurgusunu göster
+                yield return new WaitForSeconds(newDieBannerDelay);
+                float bannerDuration = NewDieBanner.Show();
+                yield return new WaitForSeconds(bannerDuration);
             }
 
             if (Dungeon.isBossDungeon && !devRun)

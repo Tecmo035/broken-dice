@@ -26,6 +26,8 @@ namespace BrokenDice.Core
             public int version = Version;
             public int currency;
             public int highestUnlocked = 1;
+            /// <summary>1-1 ilk kez bitirildiğinde verilen kalıcı hikâye zarı verildi mi (eski kayıtlarda yok → false).</summary>
+            public bool firstDungeonDieGranted;
             public List<int> shards = new List<int>();
             public List<string> facePowers = new List<string>();
             public List<string> chosenFacePowers = new List<string>();
@@ -66,6 +68,7 @@ namespace BrokenDice.Core
                 {
                     currency = currency,
                     highestUnlocked = GameProgress.HighestUnlockedDungeon,
+                    firstDungeonDieGranted = GameProgress.FirstDungeonDieGranted,
                     shards = new List<int>(GameProgress.Shards),
                     strength = PlayerStats.Strength,
                     agility = PlayerStats.Agility,
@@ -109,7 +112,7 @@ namespace BrokenDice.Core
             Currency.Load(d.currency);
             PlayerStats.Load(d.strength, d.agility, d.intellect, d.vitality);
             PlayerStats.LoadVitalityDiceGranted(d.vitalityDiceGranted);
-            GameProgress.Load(d.highestUnlocked, d.shards, ResolveFacePowers(d.facePowers), ResolveFacePowers(d.chosenFacePowers));
+            GameProgress.Load(d.highestUnlocked, d.shards, ResolveFacePowers(d.facePowers), ResolveFacePowers(d.chosenFacePowers), d.firstDungeonDieGranted);
 
             SanctuaryCatalog catalog = SanctuaryCatalog.Instance;
             List<RelicDefinition> owned = new List<RelicDefinition>();
