@@ -105,9 +105,15 @@ namespace BrokenDice.Rooms
 
             // Oda sayısı her bölümde aynı kurala uyar; boss bölümünde son oda kesinlikle boss arenasıdır
             TotalRooms = Random.Range(Mathf.Max(2, Dungeon.MinRooms), Mathf.Max(Dungeon.MinRooms, Dungeon.MaxRooms) + 1);
+            bool isMiniBoss = false;
             if (Dungeon.isBossDungeon)
             {
                 finalRoom = realm.bossArena;
+            }
+            else if (IsMiniBossDungeon(realm))
+            {
+                isMiniBoss = true;
+                finalRoom = realm.miniBossRoom;
             }
             else
             {
@@ -116,7 +122,19 @@ namespace BrokenDice.Rooms
                     : null;
             }
 
-            Debug.Log($"[Broken Dice] {Dungeon.displayName}: {TotalRooms} oda ({TotalRooms - 1} normal + {(Dungeon.isBossDungeon ? "boss arenası" : "elit oda")})");
+            string finalLabel = Dungeon.isBossDungeon ? "boss arenası"
+                : isMiniBoss ? "mini boss arenası"
+                : "elit oda";
+            Debug.Log($"[Broken Dice] {Dungeon.displayName}: {TotalRooms} oda ({TotalRooms - 1} normal + {finalLabel})");
+        }
+
+        /// <summary>Bu bölüm diyarın mini boss bölümü mü? (Sıra 0 veya arena boşsa kapalı.)</summary>
+        private bool IsMiniBossDungeon(RealmDefinition realm)
+        {
+            if (realm == null || realm.miniBossRoom == null || realm.miniBossDungeonIndex <= 0) return false;
+            WorldCatalog catalog = WorldCatalog.Instance;
+            int perWorld = catalog != null ? Mathf.Max(1, catalog.dungeonsPerWorld) : 9;
+            return WorldGenerator.IndexInWorld(Dungeon.number, perWorld) == realm.miniBossDungeonIndex;
         }
 
         // ---------------------------------------------------------------- Oda olayları

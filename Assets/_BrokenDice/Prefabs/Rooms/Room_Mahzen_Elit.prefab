@@ -1624,7 +1624,7 @@ MonoBehaviour:
   blocker: {fileID: 6120689736596860879}
   sign: {fileID: 3421790872637954299}
   passPoint: {fileID: 3322566590877675533}
-  passRadius: 1.2
+  passHalfWidth: 2
 --- !u!1 &6555248855969459163
 GameObject:
   m_ObjectHideFlags: 0

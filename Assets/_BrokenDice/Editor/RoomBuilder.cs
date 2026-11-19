@@ -112,6 +112,17 @@ namespace BrokenDice.EditorTools
                 encBoss.waves = tempBossWaves;
                 EditorUtility.SetDirty(encBoss);
             }
+
+            // 1-8 mini boss: Zar Ustası (yardımcı düşman yok, tek dalga)
+            GameObject diceMaster = EnemyBuilder.BuildDiceMaster(core.accent);
+            EncounterDefinition encDiceMaster = Encounter("Encounter_Mahzen_ZarUstasi", pool,
+                Wave(0f, 0, E(diceMaster, 1)));
+            if (encDiceMaster.waves == null || encDiceMaster.waves.Length == 0 || encDiceMaster.waves[0].entries == null
+                || encDiceMaster.waves[0].entries.Length == 0 || encDiceMaster.waves[0].entries[0].enemyPrefab == null)
+            {
+                encDiceMaster.waves = new[] { Wave(0f, 0, E(diceMaster, 1)) };
+                EditorUtility.SetDirty(encDiceMaster);
+            }
             AssetDatabase.SaveAssets();
 
             // Oda prefabları
@@ -163,6 +174,18 @@ namespace BrokenDice.EditorTools
                     Box("Pillar_R", g, new Vector3(7f, WallHeight / 2f, 1f), p, m.cover);
                 });
 
+            // 1-8 mini boss arenası: RoomScale (1.3) ile 28x24 → 36x32 kare, 1 kapı, 4 adet 2x2 sütun
+            Room roomDiceMaster = BuildRoom("Room_Mahzen_ZarUstasi", RoomKind.Elite, 28f, 24f, new[] { 0f }, encDiceMaster, m, Vector3.zero,
+                new[] { V(0, 7) },
+                g =>
+                {
+                    Vector3 p = new Vector3(2f, WallHeight, 2f);
+                    Box("Pillar_1", g, new Vector3(-7f, WallHeight / 2f, 5f), p, m.cover);
+                    Box("Pillar_2", g, new Vector3(7f, WallHeight / 2f, 5f), p, m.cover);
+                    Box("Pillar_3", g, new Vector3(-7f, WallHeight / 2f, -4f), p, m.cover);
+                    Box("Pillar_4", g, new Vector3(7f, WallHeight / 2f, -4f), p, m.cover);
+                });
+
             // Rastgele oda havuzu: elle tasarlanan odalar gelene kadar her seferinde farklı yerleşimli odalar
             // Rastgele odalar yeni düşmanları içeren karşılaşmaları kullanır (elle yapılmış A/B/C odaları eski düşmanlarla kalır)
             EncounterDefinition[] encounters = { encD, encE, encF };
@@ -173,7 +196,7 @@ namespace BrokenDice.EditorTools
             }
 
             // Diyar ve zindan verileri
-            BuildMahzenData(roomPool.ToArray(), roomElite, roomBoss);
+            BuildMahzenData(roomPool.ToArray(), roomElite, roomBoss, roomDiceMaster);
 
             // İkinci dünya: Çürük Orman (odaları, düşmanları, Çürük Cadı ve Çürüme gücü)
             BuildForest(core, pool, m);
@@ -392,7 +415,7 @@ namespace BrokenDice.EditorTools
         // ------------------------------------------------------------------ Diyar ve zindanlar
 
         /// <summary>Mahzen diyarını ve 5 zindanını kurar (sadece yoksa; ayarların korunur).</summary>
-        private static void BuildMahzenData(Room[] normalRooms, Room eliteRoom, Room bossArena)
+        private static void BuildMahzenData(Room[] normalRooms, Room eliteRoom, Room bossArena, Room miniBossRoom)
         {
             EnsureFolder(RealmDir);
             EnsureFolder(DungeonDir);
@@ -421,6 +444,8 @@ namespace BrokenDice.EditorTools
             realm.facePower = null;
             if (realm.eliteRooms == null || realm.eliteRooms.Length == 0 || System.Array.Exists(realm.eliteRooms, r => r == null)) realm.eliteRooms = new[] { eliteRoom };
             if (realm.bossArena == null) realm.bossArena = bossArena;
+            if (realm.miniBossDungeonIndex <= 0) realm.miniBossDungeonIndex = 8;
+            if (realm.miniBossRoom == null) realm.miniBossRoom = miniBossRoom;
 
             // Zorluk her zindanda artar: can +%15, sayı +%10, hız +%3, elit ihtimali +5 puan
             DungeonDefinition[] dungeons = new DungeonDefinition[5];

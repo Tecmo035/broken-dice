@@ -348,6 +348,67 @@ namespace BrokenDice.EditorTools
             return prefab;
         }
 
+        /// <summary>1-8 bölümünün mini bossu Zar Ustası (veri ve saldırılar sadece yoksa; prefablar her seferinde yenilenir).</summary>
+        public static GameObject BuildDiceMaster(Material eyeMaterial)
+        {
+            EnsureFolder(AttackDir);
+            EnsureFolder(EnemyPrefabDir);
+            EnsureFolder(FxDir);
+
+            // Küçük zar mermisi (küp görsel)
+            Material dieProjectileMat = DevArenaBuilder.GetOrCreateMaterial("GB_Mermi_Zar", new Color(0.92f, 0.88f, 0.78f), new Color(0.95f, 0.76f, 0.31f) * 0.6f);
+            EnemyProjectile dieProjectile = BuildProjectile("Projectile_Zar", dieProjectileMat, 0.42f, PrimitiveType.Cube);
+
+            // Saldırı verileri (sadece yoksa oluşturulur; mermi prefab bağlantısı her seferinde tazelenir)
+            ProjectileAttack diceFan = LoadOrCreate<ProjectileAttack>(AttackDir + "/Attack_ZarUstasi_Yelpaze.asset", a =>
+            {
+                a.minRange = 0f; a.maxRange = 16f; a.requiresLineOfSight = false;
+                a.windupTime = 0.75f; a.recoverTime = 0.75f; a.cooldown = 2f;
+                a.projectileSpeed = 12.5f; a.telegraphLength = 13f; a.telegraphWidth = 0.9f; a.aimLockAt = 0.72f;
+                a.count = 5; a.spreadAngle = 48f;
+            });
+            diceFan.projectilePrefab = dieProjectile;
+            EditorUtility.SetDirty(diceFan);
+
+            GroundAreaAttack diceRain = LoadOrCreate<GroundAreaAttack>(AttackDir + "/Attack_ZarUstasi_Yagmur.asset", a =>
+            {
+                a.minRange = 0f; a.maxRange = 16f;
+                a.windupTime = 0.85f; a.recoverTime = 0.8f; a.cooldown = 3f;
+                a.radius = 2.2f; a.centerOnSelf = false; a.followTargetUntil = 0f;
+                a.killSelf = false; a.rootPlayerSeconds = 0f; a.impactShake = 0.22f;
+            });
+
+            // Mini boss tanımı: ad ve alt başlık yalnızca bu veri dosyasında tutulur
+            EnemyDefinition def = LoadOrCreate<EnemyDefinition>(DataDir + "/Boss_ZarUstasi.asset", d =>
+            {
+                d.displayName = "Zar Ustası";
+                d.isBoss = true;
+                d.bossSubtitle = "Huysuz Oymacı";
+                d.maxHealth = 420; d.movement = EnemyMovementType.KeepDistance; d.moveSpeed = 3.8f;
+                d.preferredDistance = 8.5f; d.retreatDistance = 5f;
+                d.staggerResistance = 1f;
+                d.minCurrency = 0; d.maxCurrency = 0;
+                d.healthBarHeight = 3f;
+            });
+            SetAttacksIfEmpty(def, diceFan, diceRain);
+            AssetDatabase.SaveAssets();
+
+            // Gri kutu görünüm: uzun ve sıska kapsül (çap 0.9, boy 2.4 → bodyScale = (0.9, 1.2, 0.9), radius = 0.45)
+            Material bodyMat = DevArenaBuilder.GetOrCreateMaterial("GB_Boss_ZarUstasi", new Color(0.78f, 0.75f, 0.68f));
+            GameObject prefab = BuildEnemy("Boss_ZarUstasi", def, bodyMat, eyeMaterial, new Vector3(0.9f, 1.2f, 0.9f), 0.45f, null, root =>
+            {
+                NavMeshAgent agent = root.GetComponent<NavMeshAgent>();
+                agent.stoppingDistance = 0.5f;
+
+                DiceMasterBoss brain = root.AddComponent<DiceMasterBoss>();
+                SerializedObject bs = new SerializedObject(brain);
+                bs.FindProperty("diceFanAttack").objectReferenceValue = diceFan;
+                bs.FindProperty("diceRainAttack").objectReferenceValue = diceRain;
+                bs.ApplyModifiedPropertiesWithoutUndo();
+            });
+            return prefab;
+        }
+
         // ------------------------------------------------------------------ Elit havuzu ve test karşılaşması
 
         private const string EliteDir = DataDir + "/Elite";
@@ -484,10 +545,11 @@ namespace BrokenDice.EditorTools
             return Save(root, FxDir + "/" + name + ".prefab").GetComponent<Telegraph>();
         }
 
-        private static EnemyProjectile BuildProjectile(string name, Material mat, float size)
+        private static EnemyProjectile BuildProjectile(string name, Material mat, float size, PrimitiveType shape = PrimitiveType.Sphere)
         {
             GameObject root = new GameObject(name);
-            GameObject visual = Primitive(PrimitiveType.Sphere, "Visual", root.transform, Vector3.zero, Vector3.one * size, mat);
+            GameObject visual = Primitive(shape, "Visual", root.transform, Vector3.zero, Vector3.one * size, mat);
+            if (shape == PrimitiveType.Cube) visual.transform.localRotation = Quaternion.Euler(25f, 35f, 0f);
             EnemyProjectile projectile = root.AddComponent<EnemyProjectile>();
             SerializedObject so = new SerializedObject(projectile);
             so.FindProperty("visual").objectReferenceValue = visual.transform;

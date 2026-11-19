@@ -158,8 +158,10 @@ MonoBehaviour:
   recallSpeedMultiplier: 1.5
   impactDamage: 6
   impactStrengthScale: 0.5
-  returnStrikeDamage: 6
-  returnStrikeStrengthScale: 0.4
+  deflectDistance: 1.5
+  deflectDuration: 0.15
+  deflectAngleJitter: 15
+  outboundDeflectSecondChance: 1
   spinDuration: 0.8
   wallSpinDuration: 0.3
   hoverHeight: 2.4
