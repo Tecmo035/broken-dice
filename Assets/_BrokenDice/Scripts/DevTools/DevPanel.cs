@@ -76,12 +76,21 @@ namespace BrokenDice.DevTools
             spawnCursor.IsOverPanel = view.ContainsScreenPoint;
             enemyTab = new DevEnemyTab(spawnCursor);
 
+            // Zaman ölçeği uygulayıcı ve sağ üst göstergesi ([DevPanel] altında sahneler arası yaşar)
+            GameObject timeScaleObj = new GameObject("DevTimeScale");
+            timeScaleObj.transform.SetParent(transform, false);
+            timeScaleObj.AddComponent<DevTimeScale>();
+
+            DevOverlay.Create(transform);
+
             tabs = new IDevTab[]
             {
                 new DevWorldTab(),
                 new DevPlayerTab(),
                 enemyTab,
                 new DevBoonTab(),
+                new DevTimeTab(),
+                new DevViewTab(),
             };
 
             string[] names = new string[tabs.Length];

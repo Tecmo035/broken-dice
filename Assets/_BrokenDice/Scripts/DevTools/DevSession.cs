@@ -26,6 +26,18 @@ namespace BrokenDice.DevTools
         /// <summary>Geliştirici koşusu başladığındaki Kırıntı (+ panelden kalıcı olarak eklenenler). Koşu yoksa boş.</summary>
         public static int? RunCurrencySnapshot { get; private set; }
 
+        /// <summary>ZAMAN sekmesinden seçilen oyun hızı (1 = oyunun kendi hızı, panel dokunmaz).</summary>
+        public static float TimeScale { get; set; } = 1f;
+
+        /// <summary>ZAMAN sekmesindeki panel duraklatması açık mı?</summary>
+        public static bool TimePaused { get; set; }
+
+        /// <summary>GÖRÜNÜM sekmesi: sağ üstte FPS göstergesi görünsün mü?</summary>
+        public static bool ShowFps { get; set; }
+
+        /// <summary>GÖRÜNÜM sekmesi: sağ üstte sahnedeki düşman sayısı görünsün mü?</summary>
+        public static bool ShowEnemyCount { get; set; }
+
         private static PlayerRoot hooked;
         private static bool restoredForDeath;
 
@@ -39,6 +51,10 @@ namespace BrokenDice.DevTools
             GodMode = false;
             DiceOverride = null;
             RunCurrencySnapshot = null;
+            TimeScale = 1f;
+            TimePaused = false;
+            ShowFps = false;
+            ShowEnemyCount = false;
             hooked = null;
             restoredForDeath = false;
             grantedThisRun = 0;

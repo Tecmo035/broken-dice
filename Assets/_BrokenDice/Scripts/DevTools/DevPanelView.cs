@@ -218,6 +218,8 @@ namespace BrokenDice.DevTools
                 int index = i;
                 string name = names[i];
                 Cell cell = NewCell(tabBar, () => name, () => tabSelected?.Invoke(index), tabFontSize);
+                // 6 sekme yan yana sığsın diye sekme yazısı gerekirse biraz daha küçülebilir
+                cell.text.fontSizeMin = Mathf.Min(11f, tabFontSize);
                 cell.background.GetComponent<LayoutElement>().flexibleWidth = 1f;
                 MenuRowPointer pointer = cell.background.gameObject.AddComponent<MenuRowPointer>();
                 pointer.Clicked = () => tabSelected?.Invoke(index);
