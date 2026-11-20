@@ -18,6 +18,12 @@ namespace BrokenDice.DevTools
             view.AddOption("Düşman sayısı",
                 () => DevSession.ShowEnemyCount ? "AÇIK" : "KAPALI",
                 _ => DevSession.ShowEnemyCount = !DevSession.ShowEnemyCount);
+
+            if (DpsMeter.Instance != null)
+            {
+                view.AddHeader("DPS SAYACI · Oyun Alanı (R tuşuyla da sıfırlanır)");
+                view.AddButton("DPS Sayacını Sıfırla", () => DpsMeter.Instance?.ResetStats());
+            }
         }
     }
 }

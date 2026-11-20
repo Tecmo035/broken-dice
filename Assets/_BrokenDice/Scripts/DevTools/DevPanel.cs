@@ -32,6 +32,7 @@ namespace BrokenDice.DevTools
     public class DevPanel : MonoBehaviour
     {
         [SerializeField, Tooltip("Zindan sahnesinin adı (Build Settings'te olmalı).")] private string dungeonScene = "TestDungeon";
+        [SerializeField, Tooltip("Oyun Alanı sahnesinin adı (Build Settings'te olmalı).")] private string playgroundScene = DevSession.PlaygroundSceneName;
         [SerializeField, Tooltip("Değişen değerlerin (oda numarası, can...) yenilenme aralığı (gerçek zaman, sn).")] private float labelRefreshInterval = 0.25f;
         [SerializeField, Tooltip("Zindana geçerken ekran kararma süresi.")] private float fadeTime = 0.3f;
 
@@ -45,6 +46,7 @@ namespace BrokenDice.DevTools
         private float refreshTimer;
         private PlayerRoot blockedPlayer;
         private bool hadRun;
+        private bool hadDpsMeter;
         private PlayerRoot lastPlayer;
         private int lastDiceCount = -1;
         private DevSpawnCursor spawnCursor;
@@ -119,7 +121,8 @@ namespace BrokenDice.DevTools
             // Zindana girildi/çıkıldı ya da oyuncu değişti: sekmenin yapısı değişir
             // Zar sayısı başka yerden değişti (Dayanıklılık eşiği / hikâye zarı, Kayda dön): zar satırları yeniden kurulur
             bool hasRun = DungeonRun.Current != null;
-            if (hasRun != hadRun || PlayerRoot.Instance != lastPlayer || DiceCount() != lastDiceCount) Rebuild(true);
+            bool hasDpsMeter = DpsMeter.Instance != null;
+            if (hasRun != hadRun || hasDpsMeter != hadDpsMeter || PlayerRoot.Instance != lastPlayer || DiceCount() != lastDiceCount) Rebuild(true);
 
             view.HandleInput();
 
@@ -196,6 +199,7 @@ namespace BrokenDice.DevTools
         public void Rebuild(bool keepSelection = true)
         {
             hadRun = DungeonRun.Current != null;
+            hadDpsMeter = DpsMeter.Instance != null;
             lastPlayer = PlayerRoot.Instance;
             lastDiceCount = DiceCount();
             view.Clear(keepSelection);
@@ -241,6 +245,39 @@ namespace BrokenDice.DevTools
             yield return ScreenFader.FadeOut(fadeTime);
             GamePause.Clear();
             SceneManager.LoadScene(dungeonScene);
+            loading = false;
+        }
+
+        /// <summary>
+        /// Oyun Alanı test sahnesini (hedef mankenleri + DPS sayacı) geliştirici koşusu kuralıyla yükler;
+        /// kayda yazılmaz.
+        /// </summary>
+        public void OpenPlayground()
+        {
+            if (loading) return;
+            if (!Application.CanStreamedLevelBeLoaded(playgroundScene))
+            {
+                Debug.LogError($"[Broken Dice] DevPanel: '{playgroundScene}' sahnesi Build Settings'te yok. Menü: Broken Dice > Geliştirici > Oyun Alanı Oluştur");
+                return;
+            }
+            StartCoroutine(LoadPlayground());
+        }
+
+        private IEnumerator LoadPlayground()
+        {
+            loading = true;
+            SetOpen(false);
+            PlayerRoot player = PlayerRoot.Instance;
+            if (player != null) player.Input.Locked = true;
+
+            // Geliştirici koşusu kuralı: Oyun Alanı'nda toplanan Kırıntı ve ilerleme kayda yazılmaz
+            DevSession.EnterPlayground();
+            DungeonSession.Selected = null;
+            DungeonSession.DevRunDungeon = null;
+
+            yield return ScreenFader.FadeOut(fadeTime);
+            GamePause.Clear();
+            SceneManager.LoadScene(playgroundScene);
             loading = false;
         }
     }

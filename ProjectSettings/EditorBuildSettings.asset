@@ -20,6 +20,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/_BrokenDice/Scenes/Dev/TestDungeon.unity
     guid: 7edf5efe3a1013f4d84c5e033a76ce26
+  - enabled: 1
+    path: Assets/_BrokenDice/Scenes/Dev/OyunAlani.unity
+    guid: 5bd66695273d42e42ae8043814f7ef0f
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   m_UseUCBPForAssetBundles: 0

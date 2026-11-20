@@ -4,6 +4,7 @@ using BrokenDice.Core;
 using BrokenDice.Dungeons;
 using BrokenDice.Player;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace BrokenDice.DevTools
 {
@@ -38,8 +39,16 @@ namespace BrokenDice.DevTools
         /// <summary>GÖRÜNÜM sekmesi: sağ üstte sahnedeki düşman sayısı görünsün mü?</summary>
         public static bool ShowEnemyCount { get; set; }
 
+        /// <summary>Oyun Alanı sahnesinin adı.</summary>
+        public const string PlaygroundSceneName = "OyunAlani";
+
+        /// <summary>Oyun Alanı geliştirici sahnesi şu an etkin mi? (Kırıntı ve ilerleme kayda yazılmaz.)</summary>
+        public static bool InPlayground => inPlayground;
+
         private static PlayerRoot hooked;
         private static bool restoredForDeath;
+        private static bool inPlayground;
+        private static bool sceneHooked;
 
         // Panelden kalıcı eklenen Kırıntı, hangi koşuda eklendiği (RunStats.StartTime ile tanınır)
         private static int grantedThisRun;
@@ -57,6 +66,12 @@ namespace BrokenDice.DevTools
             ShowEnemyCount = false;
             hooked = null;
             restoredForDeath = false;
+            inPlayground = false;
+            if (sceneHooked)
+            {
+                SceneManager.sceneLoaded -= OnSceneLoaded;
+                sceneHooked = false;
+            }
             grantedThisRun = 0;
             grantRunStart = -1f;
         }
@@ -64,9 +79,41 @@ namespace BrokenDice.DevTools
         /// <summary>Her karede panel çağırır.</summary>
         public static void Tick()
         {
+            EnsureSceneHook();
             PlayerRoot player = PlayerRoot.Instance;
             HookPlayer(player);
             TrackDevRunCurrency(player);
+        }
+
+        /// <summary>
+        /// Oyun Alanı'na geçerken çağrılır: geliştirici koşusu Kırıntı korumasını etkinleştirir,
+        /// böylece sahnede toplanan Kırıntılar diske yazılmaz.
+        /// </summary>
+        public static void EnterPlayground()
+        {
+            EnsureSceneHook();
+            inPlayground = true;
+            BeginDevRunCurrency();
+        }
+
+        private static void EnsureSceneHook()
+        {
+            if (sceneHooked) return;
+            sceneHooked = true;
+            SceneManager.sceneLoaded += OnSceneLoaded;
+
+            // Editörde doğrudan OyunAlani sahnesinde Play'e basıldıysa koruma hemen devreye girsin
+            if (SceneManager.GetActiveScene().name == PlaygroundSceneName)
+            {
+                inPlayground = true;
+                BeginDevRunCurrency();
+            }
+        }
+
+        private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            inPlayground = scene.name == PlaygroundSceneName;
+            if (inPlayground) BeginDevRunCurrency();
         }
 
         /// <summary>Yeni bir oyuncu doğduysa oturum ayarlarını ona uygular.</summary>
@@ -127,8 +174,8 @@ namespace BrokenDice.DevTools
         /// <summary>Koşu bitince (Sığınak'a / ana menüye dönüş ya da normal zindana geçiş) ve ölünce geri yükler.</summary>
         private static void TrackDevRunCurrency(PlayerRoot player)
         {
-            // Koşu yoksa görüntü de kalmaz (koşu bittiyse geri yüklenir ve bırakılır)
-            bool devRun = DungeonSession.IsDevRun;
+            // Koşu (ya da Oyun Alanı) yoksa görüntü de kalmaz (bitince geri yüklenir ve bırakılır)
+            bool devRun = DungeonSession.IsDevRun || inPlayground;
             if (!devRun) RestoreRunCurrency(true);
 
             // Ölüm: aynı zindan yeniden başlarsa koşu sürer, görüntü korunur

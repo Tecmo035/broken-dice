@@ -98,7 +98,11 @@ namespace BrokenDice.DevTools
         private static void KillAll()
         {
             SpawnWarning.DevCancelAll();
-            foreach (EnemyController e in EnemyController.Active.ToArray()) if (e != null) e.Kill(false);
+            // Hedef mankenleri ölümsüzdür ve DPS sayacını bozmaması için atlanır
+            foreach (EnemyController e in EnemyController.Active.ToArray())
+            {
+                if (e != null && e.GetComponent<TrainingDummy>() == null) e.Kill(false);
+            }
         }
     }
 }

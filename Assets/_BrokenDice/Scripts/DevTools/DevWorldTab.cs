@@ -17,6 +17,13 @@ namespace BrokenDice.DevTools
 
         public void Build(DevPanelView view, DevPanel panel)
         {
+            view.AddHeader("OYUN ALANI · geliştirici sahnesi (kayda yazılmaz)");
+            view.AddButton("Oyun Alanı", panel.OpenPlayground);
+            if (DpsMeter.Instance != null)
+            {
+                view.AddButton("DPS Sayacını Sıfırla (R)", () => DpsMeter.Instance?.ResetStats());
+            }
+
             WorldCatalog catalog = WorldCatalog.Instance;
             if (catalog == null || catalog.themes == null || catalog.themes.Length == 0)
             {
