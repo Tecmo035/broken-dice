@@ -84,6 +84,10 @@ namespace BrokenDice.Dice
 
         [Header("Görsel")]
         [SerializeField, Tooltip("Dönen görsel (model). Boşsa nesnenin kendisi döner.")] private Transform visual;
+        [SerializeField, Tooltip("Kütüphanede model yoksa gösterilecek yedek küp. Boşsa visual üzerindeki MeshRenderer kullanılır.")] private GameObject fallbackVisual;
+        [SerializeField, Tooltip("Yüz sayısına göre zar modelleri ve rakam yönleri kütüphanesi.")] private DiceVisualLibrary visualLibrary;
+        [SerializeField, Min(0f), Tooltip("Sonuç gelince zarın rakamı kameraya döndürme süresi (sn).")] private float resultTurnDuration = 0.15f;
+        [SerializeField, Min(0f), Tooltip("Sonucun kameraya dönük kalma süresi (sn; dönüş süresi dahil).")] private float resultDisplayDuration = 0.35f;
 
         private static readonly RaycastHit[] Hits = new RaycastHit[16];
         private static readonly Collider[] ReturnHits = new Collider[16];
@@ -99,6 +103,9 @@ namespace BrokenDice.Dice
         private float currentReturnSpeed;
         private bool spinningOnWall;
         private float holdTimer;
+        private float revealTimer;
+        private bool pendingBounce;
+        private bool pendingReturnStrikes;
         private Transform homingTarget;
         private bool impactThrow;
         private int bouncesLeft;
@@ -112,17 +119,59 @@ namespace BrokenDice.Dice
         private Vector3 deflectDir;
         private float deflectSpeed;
 
+        // Görsel model ve sonuç yönelimi durumu
+        private int faces = 6;
+        private int appliedVisualFaces = -1;
+        private GameObject activeVisualModel;
+        private MeshRenderer legacyVisualRenderer;
+        private Vector3 legacyVisualScale = Vector3.one;
+        private bool visualCached;
+        private DiceVisualLibrary subscribedLibrary;
+        private float baseModelScale = 1f;
+        private float resultModelScale = 1f;
+        private float currentResultScaleT;
+        private bool showingResult;
+        private float resultTurnElapsed;
+        private Quaternion resultStartRotation;
+        private Quaternion resultTargetRotation;
+        private Transform cachedCamera;
+
         /// <summary>Zarın durumu.</summary>
         public DieState State { get; private set; } = DieState.InHand;
 
         /// <summary>Bu zarın yüz sayısı (d6, d8...). Zar Ustası'ndan kalıcı olarak yükseltilir.</summary>
-        public int Faces { get; set; } = 6;
+        public int Faces
+        {
+            get => faces;
+            set
+            {
+                if (faces == value && appliedVisualFaces == value) return;
+                faces = value;
+                RefreshVisual();
+            }
+        }
 
         /// <summary>Son atılan sonuç.</summary>
         public int LastRoll { get; private set; }
 
         private float SpeedMultiplier => owner != null && owner.Modifiers != null ? owner.Modifiers.ThrowSpeedMultiplier : 1f;
         private float SpinMultiplier => owner != null && owner.Modifiers != null ? owner.Modifiers.SpinTimeMultiplier : 1f;
+
+        private void Awake()
+        {
+            RefreshVisual();
+        }
+
+        private void OnEnable()
+        {
+            SubscribeVisualLibrary();
+            ApplyVisualScale();
+        }
+
+        private void OnDisable()
+        {
+            UnsubscribeVisualLibrary();
+        }
 
         /// <summary>Zarı verilen yönde fırlatır.</summary>
         public void Launch(DiceHand hand, Vector3 origin, Vector3 aimDirection, Transform homing = null, bool impact = false)
@@ -139,6 +188,7 @@ namespace BrokenDice.Dice
             transform.position = origin;
             travelled = 0f;
             holdTimer = 0f;
+            ClearResultDisplay();
             target = null;
             targetTransform = null;
             State = DieState.Outbound;
@@ -151,6 +201,8 @@ namespace BrokenDice.Dice
         {
             State = DieState.InHand;
             recalled = false;
+            holdTimer = 0f;
+            ClearResultDisplay();
             target = null;
             targetTransform = null;
             gameObject.SetActive(false);
@@ -167,10 +219,17 @@ namespace BrokenDice.Dice
                 case DieState.Returning: UpdateReturn(dt); break;
             }
 
-            // Görsel dönüş: düşman üstünde hızlı, uçarken yuvarlanır gibi
+            // Görsel dönüş: sonuç gösterilirken rakam kameraya döner ve sabit kalır; uçarken/dönerken yuvarlanır
             Transform v = visual != null ? visual : transform;
-            float speed = State == DieState.Spinning ? spinSpeed : 720f;
-            v.Rotate(new Vector3(0.7f, 1f, 0.3f), speed * dt, Space.Self);
+            if (showingResult)
+            {
+                UpdateResultRotation(v, dt);
+            }
+            else
+            {
+                float speed = State == DieState.Spinning ? spinSpeed : 720f;
+                v.Rotate(new Vector3(0.7f, 1f, 0.3f), speed * dt, Space.Self);
+            }
         }
 
         // ---------------------------------------------------------------- Uçuş
@@ -273,6 +332,7 @@ namespace BrokenDice.Dice
 
         private void BeginSpin(IDamageable damageable, Transform hitTransform)
         {
+            ClearResultDisplay();
             target = damageable;
             targetTransform = damageable is Component c ? c.transform : hitTransform;
             spinningOnWall = false;
@@ -370,6 +430,7 @@ namespace BrokenDice.Dice
 
         private void BeginWallSpin()
         {
+            ClearResultDisplay();
             homingTarget = null;
             impactThrow = false;
             target = null;
@@ -387,13 +448,29 @@ namespace BrokenDice.Dice
                 transform.position = Vector3.Lerp(transform.position, goal, 1f - Mathf.Exp(-followSharpness * dt));
             }
 
-            if (holdTimer <= 0f) UpdateSpinAura(dt);
+            if (holdTimer <= 0f && revealTimer <= 0f) UpdateSpinAura(dt);
 
             // Zar Yutan gibi düşmanlar zarı sonuçtan sonra bir süre tutar
             if (holdTimer > 0f)
             {
                 holdTimer -= dt;
                 if (holdTimer <= 0f || targetTransform == null || target == null || !target.IsAlive) BeginReturn();
+                return;
+            }
+
+            // Sonuç gösterimi: rakam kameraya dönük kısa süre bekler, ardından dönüş veya sekme başlar
+            if (revealTimer > 0f)
+            {
+                revealTimer -= dt;
+                if (revealTimer <= 0f)
+                {
+                    if (pendingBounce)
+                    {
+                        pendingBounce = false;
+                        if (TryBounce()) return;
+                    }
+                    BeginReturn(pendingReturnStrikes);
+                }
                 return;
             }
 
@@ -413,11 +490,11 @@ namespace BrokenDice.Dice
                 return;
             }
 
-            // Aynı hedefte dönen ortaklar (duvarda dönenler ve tutulan zarlar hariç)
+            // Aynı hedefte dönen ortaklar (duvarda dönenler, tutulanlar ve sonucu zaten açılanlar hariç)
             List<ThrownDie> group = new List<ThrownDie> { this };
             foreach (ThrownDie d in owner.Dice)
             {
-                if (d == null || d == this || d.State != DieState.Spinning || d.spinningOnWall || d.holdTimer > 0f) continue;
+                if (d == null || d == this || d.State != DieState.Spinning || d.spinningOnWall || d.holdTimer > 0f || d.revealTimer > 0f) continue;
                 if (d.targetTransform != targetTransform) continue;
                 group.Add(d);
             }
@@ -505,8 +582,10 @@ namespace BrokenDice.Dice
             bool isMax = DamageCalculator.IsCritical(LastRoll, faces, owner != null && owner.Modifiers != null ? owner.Modifiers.CritFaceBonus : 0);
 
             DamageNumbers.ShowRoll(transform.position + Vector3.up * 0.5f, LastRoll, isMax);
+            BeginResultDisplay();
 
-            if (!spinningOnWall && target != null && target.IsAlive && targetTransform != null)
+            bool hitAliveTarget = !spinningOnWall && target != null && target.IsAlive && targetTransform != null;
+            if (hitAliveTarget)
             {
                 int damage = DamageCalculator.Calculate(LastRoll, faces, owner != null ? owner.Modifiers : null, out bool critical);
                 // Seken zarın her sekmesi daha az vurur
@@ -547,7 +626,7 @@ namespace BrokenDice.Dice
                     }
                 }
 
-                // Zarı tutan düşman
+                // Zarı tutan düşman: zar tutulurken gelen rakam kameraya dönük kalır
                 IDieHoldHandler holder = targetTransform.GetComponent<IDieHoldHandler>();
                 float hold = holder != null && target.IsAlive ? holder.GetHoldTime() : 0f;
                 if (hold > 0f)
@@ -556,10 +635,20 @@ namespace BrokenDice.Dice
                     DamageNumbers.Show(transform.position + Vector3.up * 0.4f, "TUTULDU", UITextKey.Hint, 1f, 40f);
                     return dealt;
                 }
-
-                // Seken Zar: yakındaki başka bir düşmana atlar ve orada yeniden atılır
-                if (TryBounce()) return dealt;
             }
+
+            // Sonuç kameraya dönüp kısa süre gösterildikten sonra sekme ya da dönüş başlar
+            float displayTime = Mathf.Max(resultDisplayDuration, resultTurnDuration);
+            if (showingResult && displayTime > 0f)
+            {
+                pendingBounce = hitAliveTarget && bouncesLeft > 0;
+                pendingReturnStrikes = spinningOnWall;
+                revealTimer = displayTime;
+                return dealt;
+            }
+
+            // Seken Zar: yakındaki başka bir düşmana atlar ve orada yeniden atılır
+            if (hitAliveTarget && TryBounce()) return dealt;
 
             // Duvara çarpıp dönen zar ıskalamış sayılır, dönüşte ilk değdiği düşmanda durabilir.
             // Düşmana isabet eden zarın (ikinci şans isabeti dahil) dönüşü normaldir.
@@ -590,11 +679,204 @@ namespace BrokenDice.Dice
             BrokenDice.Core.Haptics.Hit(critical);
         }
 
+        // ---------------------------------------------------------------- Görsel ve sonuç yönelimi
+
+        /// <summary>Yüz sayısına göre visual altındaki zar modelini kütüphaneden yükler; yoksa gri küp kalır.</summary>
+        private void RefreshVisual()
+        {
+            appliedVisualFaces = faces;
+            if (isActiveAndEnabled) SubscribeVisualLibrary();
+            if (visual == null) return;
+
+            if (!visualCached)
+            {
+                visualCached = true;
+                legacyVisualRenderer = visual.GetComponent<MeshRenderer>();
+                legacyVisualScale = visual.localScale;
+            }
+
+            if (activeVisualModel != null)
+            {
+                if (Application.isPlaying) Destroy(activeVisualModel);
+                else DestroyImmediate(activeVisualModel);
+                activeVisualModel = null;
+            }
+
+            if (visualLibrary != null && visualLibrary.TryGetEntry(faces, out DiceVisualEntry entry) && entry.ModelPrefab != null)
+            {
+                if (fallbackVisual != null) fallbackVisual.SetActive(false);
+                if (legacyVisualRenderer != null)
+                {
+                    legacyVisualRenderer.enabled = false;
+                    visual.localScale = Vector3.one;
+                }
+
+                activeVisualModel = Instantiate(entry.ModelPrefab, visual, false);
+                activeVisualModel.transform.localPosition = Vector3.zero;
+                activeVisualModel.transform.localRotation = Quaternion.identity;
+                ApplyVisualScale();
+
+                if (entry.Material != null)
+                {
+                    MeshRenderer[] renderers = activeVisualModel.GetComponentsInChildren<MeshRenderer>(true);
+                    for (int i = 0; i < renderers.Length; i++) renderers[i].sharedMaterial = entry.Material;
+                }
+            }
+            else
+            {
+                if (fallbackVisual != null) fallbackVisual.SetActive(true);
+                if (legacyVisualRenderer != null)
+                {
+                    legacyVisualRenderer.enabled = true;
+                    visual.localScale = legacyVisualScale;
+                }
+            }
+        }
+
+        /// <summary>Kütüphanedeki boyut çarpanlarını önbelleğe alır ve aktif zar modelinin yerel ölçeğine uygular.</summary>
+        private void ApplyVisualScale()
+        {
+            baseModelScale = visualLibrary != null ? visualLibrary.GetVisualScale(faces) : 1f;
+            resultModelScale = visualLibrary != null ? visualLibrary.GetResultVisualScale(faces) : 1f;
+
+            if (activeVisualModel == null) return;
+
+            float scale = showingResult ? Mathf.Lerp(baseModelScale, resultModelScale, currentResultScaleT) : baseModelScale;
+            activeVisualModel.transform.localScale = Vector3.one * scale;
+        }
+
+        /// <summary>Sonuç gösterimi sırasındaki önbellekli ölçek geçişini uygular (Update içinde kütüphane okumaz).</summary>
+        private void ApplyResultModelScale(float t)
+        {
+            currentResultScaleT = t;
+            if (activeVisualModel == null) return;
+
+            float scale = Mathf.Lerp(baseModelScale, resultModelScale, t);
+            activeVisualModel.transform.localScale = Vector3.one * scale;
+        }
+
+        private void SubscribeVisualLibrary()
+        {
+            if (subscribedLibrary == visualLibrary) return;
+            UnsubscribeVisualLibrary();
+            if (visualLibrary != null)
+            {
+                visualLibrary.VisualSettingsChanged += OnVisualSettingsChanged;
+                subscribedLibrary = visualLibrary;
+            }
+        }
+
+        private void UnsubscribeVisualLibrary()
+        {
+            if (subscribedLibrary != null)
+            {
+                subscribedLibrary.VisualSettingsChanged -= OnVisualSettingsChanged;
+                subscribedLibrary = null;
+            }
+        }
+
+        private void OnVisualSettingsChanged()
+        {
+            ApplyVisualScale();
+        }
+
+        /// <summary>Serbest dönmeyi durdurur ve LastRoll değerinin yönünü kameraya (-kamera ileri yönü) çevirir.</summary>
+        private void BeginResultDisplay()
+        {
+            Transform v = visual != null ? visual : transform;
+            if (visualLibrary == null || !visualLibrary.TryGetFaceOrientation(faces, LastRoll, out Vector3 localDir, out Vector3 localUp))
+            {
+                showingResult = false;
+                ApplyResultModelScale(0f);
+                return;
+            }
+
+            Transform cam = GetCameraTransform();
+            if (cam == null)
+            {
+                showingResult = false;
+                ApplyResultModelScale(0f);
+                return;
+            }
+
+            Vector3 toCamera = -cam.forward;
+            Quaternion targetWorldRotation;
+
+            if (localUp.sqrMagnitude > 0.0001f)
+            {
+                Quaternion localBasis = Quaternion.LookRotation(localDir, localUp);
+                Quaternion targetBasis = Quaternion.LookRotation(toCamera, cam.up);
+                targetWorldRotation = targetBasis * Quaternion.Inverse(localBasis);
+            }
+            else
+            {
+                // D4 gibi köşe tabanlı zarlarda en kısa yay ile ilgili köşeyi kameraya çevir
+                Vector3 currentWorldDir = v.rotation * localDir;
+                targetWorldRotation = Quaternion.FromToRotation(currentWorldDir, toCamera) * v.rotation;
+            }
+
+            Quaternion parentRot = v.parent != null ? v.parent.rotation : Quaternion.identity;
+            resultStartRotation = v.localRotation;
+            resultTargetRotation = Quaternion.Inverse(parentRot) * targetWorldRotation;
+            resultTurnElapsed = 0f;
+            showingResult = true;
+
+            if (resultTurnDuration <= 0.0001f)
+            {
+                v.localRotation = resultTargetRotation;
+                ApplyResultModelScale(1f);
+            }
+            else
+            {
+                ApplyResultModelScale(0f);
+            }
+        }
+
+        private void UpdateResultRotation(Transform v, float dt)
+        {
+            if (resultTurnDuration <= 0.0001f)
+            {
+                v.localRotation = resultTargetRotation;
+                ApplyResultModelScale(1f);
+                return;
+            }
+
+            if (resultTurnElapsed >= resultTurnDuration) return;
+
+            resultTurnElapsed += dt;
+            float t = Mathf.Clamp01(resultTurnElapsed / resultTurnDuration);
+            float eased = Mathf.SmoothStep(0f, 1f, t);
+            v.localRotation = Quaternion.Slerp(resultStartRotation, resultTargetRotation, eased);
+            ApplyResultModelScale(eased);
+        }
+
+        private void ClearResultDisplay()
+        {
+            showingResult = false;
+            revealTimer = 0f;
+            pendingBounce = false;
+            pendingReturnStrikes = false;
+            resultTurnElapsed = 0f;
+            ApplyResultModelScale(0f);
+        }
+
+        private Transform GetCameraTransform()
+        {
+            if (IsometricCameraRig.Main != null) return IsometricCameraRig.Main.transform;
+            if (cachedCamera == null)
+            {
+                Camera mainCam = Camera.main;
+                if (mainCam != null) cachedCamera = mainCam.transform;
+            }
+            return cachedCamera;
+        }
+
         // ---------------------------------------------------------------- Dönüş
 
         /// <summary>Dönüşü başlatır. strikes: ıskalayan zar dönüş yolunda ilk değdiği düşmanda bir kez durup sonuç atabilir.</summary>
         private void BeginReturn(bool strikes = false)
         {
+            ClearResultDisplay();
             returnStrikes = strikes;
             returnSkip = null;
             deflectTimer = 0f;

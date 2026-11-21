@@ -13,6 +13,12 @@ namespace BrokenDice.Dice
         [SerializeField, Tooltip("Son kaç saniyede yanıp sönsün.")] private float blinkTime = 1f;
         [SerializeField, Tooltip("Fırlama süresi; bu sürede toplanamaz.")] private float flightTime = 0.45f;
         [SerializeField] private Transform visual;
+        [SerializeField, Tooltip("Kütüphanede model yoksa gösterilecek yedek küp. Boşsa visual üzerindeki MeshRenderer kullanılır.")] private GameObject fallbackVisual;
+        [SerializeField, Tooltip("Yüz sayısına göre zar modelleri ve çatlak materyalleri kütüphanesi.")] private DiceVisualLibrary visualLibrary;
+
+        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
+        private static MaterialPropertyBlock fallbackCrackedBlock;
 
         private DiceHand owner;
         private float lifetime;
@@ -22,11 +28,45 @@ namespace BrokenDice.Dice
         private Vector3 startPosition;
         private float age;
 
+        // Görsel model durumu
+        private int faces = 6;
+        private int appliedVisualFaces = -1;
+        private GameObject activeVisualModel;
+        private MeshRenderer legacyVisualRenderer;
+        private Vector3 legacyVisualScale = Vector3.one;
+        private bool visualCached;
+        private DiceVisualLibrary subscribedLibrary;
+
         /// <summary>Kalan sürenin oranı (1 = yeni düştü, 0 = kayboluyor). HUD kullanır.</summary>
         public float Remaining01 => lifetime > 0f ? Mathf.Clamp01(remaining / lifetime) : 0f;
 
         /// <summary>Çatlayan zarın yüz sayısı (toplanınca aynı zar geri gelir).</summary>
-        public int Faces { get; private set; } = 6;
+        public int Faces
+        {
+            get => faces;
+            private set
+            {
+                if (faces == value && appliedVisualFaces == value) return;
+                faces = value;
+                RefreshVisual();
+            }
+        }
+
+        private void Awake()
+        {
+            RefreshVisual();
+        }
+
+        private void OnEnable()
+        {
+            SubscribeVisualLibrary();
+            ApplyVisualScale();
+        }
+
+        private void OnDisable()
+        {
+            UnsubscribeVisualLibrary();
+        }
 
         public void Init(DiceHand hand, Vector3 from, Vector3 to, float duration, int faces = 6)
         {
@@ -37,6 +77,110 @@ namespace BrokenDice.Dice
             restPosition = FindGround(to);
             transform.position = from;
             age = 0f;
+        }
+
+        /// <summary>Yüz sayısına göre visual altındaki çatlak zar modelini günceller; kütüphanede yoksa yedek küp kalır.</summary>
+        private void RefreshVisual()
+        {
+            appliedVisualFaces = faces;
+            if (isActiveAndEnabled) SubscribeVisualLibrary();
+            if (visual == null) return;
+
+            if (!visualCached)
+            {
+                visualCached = true;
+                legacyVisualRenderer = visual.GetComponent<MeshRenderer>();
+                legacyVisualScale = visual.localScale;
+            }
+
+            if (activeVisualModel != null)
+            {
+                if (Application.isPlaying) Destroy(activeVisualModel);
+                else DestroyImmediate(activeVisualModel);
+                activeVisualModel = null;
+            }
+
+            if (visualLibrary != null && visualLibrary.TryGetEntry(faces, out DiceVisualEntry entry) && entry.ModelPrefab != null)
+            {
+                if (fallbackVisual != null) fallbackVisual.SetActive(false);
+                if (legacyVisualRenderer != null)
+                {
+                    legacyVisualRenderer.enabled = false;
+                    visual.localScale = Vector3.one;
+                }
+
+                activeVisualModel = Instantiate(entry.ModelPrefab, visual, false);
+                activeVisualModel.transform.localPosition = Vector3.zero;
+                activeVisualModel.transform.localRotation = Quaternion.identity;
+                ApplyVisualScale();
+
+                ApplyCrackedAppearance(activeVisualModel, entry);
+            }
+            else
+            {
+                if (fallbackVisual != null) fallbackVisual.SetActive(true);
+                if (legacyVisualRenderer != null)
+                {
+                    legacyVisualRenderer.enabled = true;
+                    visual.localScale = legacyVisualScale;
+                }
+            }
+        }
+
+        /// <summary>Kütüphanedeki çatlak zar boyut çarpanını aktif modelin yerel ölçeğine uygular.</summary>
+        private void ApplyVisualScale()
+        {
+            if (activeVisualModel == null) return;
+
+            float scale = visualLibrary != null ? visualLibrary.GetCrackedVisualScale(faces) : 1f;
+            activeVisualModel.transform.localScale = Vector3.one * scale;
+        }
+
+        private void SubscribeVisualLibrary()
+        {
+            if (subscribedLibrary == visualLibrary) return;
+            UnsubscribeVisualLibrary();
+            if (visualLibrary != null)
+            {
+                visualLibrary.VisualSettingsChanged += OnVisualSettingsChanged;
+                subscribedLibrary = visualLibrary;
+            }
+        }
+
+        private void UnsubscribeVisualLibrary()
+        {
+            if (subscribedLibrary != null)
+            {
+                subscribedLibrary.VisualSettingsChanged -= OnVisualSettingsChanged;
+                subscribedLibrary = null;
+            }
+        }
+
+        private void OnVisualSettingsChanged()
+        {
+            ApplyVisualScale();
+        }
+
+        private void ApplyCrackedAppearance(GameObject model, DiceVisualEntry entry)
+        {
+            MeshRenderer[] renderers = model.GetComponentsInChildren<MeshRenderer>(true);
+            if (entry.CrackedMaterial != null)
+            {
+                for (int i = 0; i < renderers.Length; i++) renderers[i].sharedMaterial = entry.CrackedMaterial;
+                return;
+            }
+
+            // Çatlak materyal atanmamışsa normal materyali koyulaştırıp ışımasını kapat
+            if (fallbackCrackedBlock == null) fallbackCrackedBlock = new MaterialPropertyBlock();
+            fallbackCrackedBlock.Clear();
+            fallbackCrackedBlock.SetColor(BaseColorId, visualLibrary.CrackedTint);
+            fallbackCrackedBlock.SetColor(EmissionColorId, Color.black);
+
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (entry.Material != null) renderers[i].sharedMaterial = entry.Material;
+                renderers[i].SetPropertyBlock(fallbackCrackedBlock);
+            }
         }
 
         private void Update()

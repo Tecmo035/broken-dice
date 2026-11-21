@@ -74,9 +74,12 @@ namespace BrokenDice.EditorTools
             Material crackedMat = GetOrCreateMaterial("GB_ZarCatlak", new Color(0.55f, 0.20f, 0.15f));
             Material currencyMat = GetOrCreateMaterial("GB_Kirinti", new Color(1f, 0.82f, 0.35f), new Color(1f, 0.7f, 0.2f) * 1.5f);
 
+            // Zar görsel kütüphanesi: prefablar yeniden üretilse de kütüphane bağlantısı korunur
+            DiceVisualLibrary diceLibrary = DiceVisualBuilder.EnsureLibrary();
+
             // Prefablar (bağımlılık sırasıyla)
-            ThrownDie diePrefab = BuildDiePrefab(core.accent);
-            CrackedDiePickup crackedPrefab = BuildCrackedDiePrefab(crackedMat);
+            ThrownDie diePrefab = BuildDiePrefab(core.accent, diceLibrary);
+            CrackedDiePickup crackedPrefab = BuildCrackedDiePrefab(crackedMat, diceLibrary);
             CurrencyPickup currencyPrefab = BuildCurrencyPrefab(currencyMat);
             core.enemies = EnemyBuilder.BuildAll(currencyPrefab, core.accent);
             core.player = BuildPlayerPrefab(playerMat, core.accent, diePrefab, crackedPrefab);
@@ -122,25 +125,33 @@ namespace BrokenDice.EditorTools
 
         // ------------------------------------------------------------------ Zar prefabları
 
-        private static ThrownDie BuildDiePrefab(Material mat)
+        private static ThrownDie BuildDiePrefab(Material mat, DiceVisualLibrary diceLibrary)
         {
             GameObject root = new GameObject("Die");
-            GameObject visual = Primitive(PrimitiveType.Cube, "Visual", root.transform, Vector3.zero, Vector3.one * 0.45f, mat);
+            GameObject visual = new GameObject("Visual");
+            visual.transform.SetParent(root.transform, false);
+            GameObject fallback = Primitive(PrimitiveType.Cube, "FallbackCube", visual.transform, Vector3.zero, Vector3.one * 0.45f, mat);
 
             ThrownDie die = root.AddComponent<ThrownDie>();
             Wire(die, "visual", visual.transform);
+            Wire(die, "fallbackVisual", fallback);
+            Wire(die, "visualLibrary", diceLibrary);
 
             return Save(root, DiePrefabPath).GetComponent<ThrownDie>();
         }
 
-        private static CrackedDiePickup BuildCrackedDiePrefab(Material mat)
+        private static CrackedDiePickup BuildCrackedDiePrefab(Material mat, DiceVisualLibrary diceLibrary)
         {
             GameObject root = new GameObject("CrackedDie");
-            GameObject visual = Primitive(PrimitiveType.Cube, "Visual", root.transform, Vector3.zero, Vector3.one * 0.38f, mat);
+            GameObject visual = new GameObject("Visual");
+            visual.transform.SetParent(root.transform, false);
             visual.transform.localRotation = Quaternion.Euler(18f, 35f, 12f);
+            GameObject fallback = Primitive(PrimitiveType.Cube, "FallbackCube", visual.transform, Vector3.zero, Vector3.one * 0.38f, mat);
 
             CrackedDiePickup pickup = root.AddComponent<CrackedDiePickup>();
             Wire(pickup, "visual", visual.transform);
+            Wire(pickup, "fallbackVisual", fallback);
+            Wire(pickup, "visualLibrary", diceLibrary);
 
             return Save(root, CrackedDiePrefabPath).GetComponent<CrackedDiePickup>();
         }
