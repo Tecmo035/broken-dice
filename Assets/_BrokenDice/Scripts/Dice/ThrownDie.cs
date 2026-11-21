@@ -443,7 +443,7 @@ namespace BrokenDice.Dice
             GameObject source = owner != null ? owner.gameObject : gameObject;
             if (target.TakeDamage(new DamageInfo(damage, point, source, false)))
             {
-                DamageNumbers.ShowDamage(point, damage, false);
+                DamageNumbers.ShowDamage(point, damage, false, targetTransform);
                 if (dash)
                 {
                     DamageNumbers.Show(point + Vector3.up * 0.5f, "ÇARPMA", UITextKey.Hint, 0.9f, 45f);
@@ -490,7 +490,7 @@ namespace BrokenDice.Dice
                 Vector3 point = e.transform.position + Vector3.up * 1.2f;
                 if (e.Health.TakeDamage(new DamageInfo(amount, point, gameObject, false)))
                 {
-                    DamageNumbers.ShowDamage(point, amount, false);
+                    DamageNumbers.ShowDamage(point, amount, false, e.transform);
                     any = true;
                 }
             }
@@ -753,7 +753,7 @@ namespace BrokenDice.Dice
                 {
                     dealt = damage;
                     GetResultFaceDamageSpawn(out Vector3 facePos, out Vector3 faceOffset, out float dieRadius);
-                    DamageNumbers.ShowDamageFromDieFace(facePos, transform, faceOffset, dieRadius, damage, critical);
+                    DamageNumbers.ShowDamageFromDieFace(facePos, transform, faceOffset, dieRadius, damage, critical, targetTransform);
                     PlayFeedback(critical);
 
                     // Patlayan Talih: kritik vuruş etrafa yayılır

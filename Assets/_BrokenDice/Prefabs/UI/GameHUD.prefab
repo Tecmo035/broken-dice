@@ -1212,6 +1212,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2044067710070802259}
   - component: {fileID: 4411891507826406396}
+  - component: {fileID: 1411932603544097029}
   m_Layer: 0
   m_Name: DamageNumbers
   m_TagString: Untagged
@@ -1252,6 +1253,37 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BrokenDice.UI.DamageNumbers
   prefab: {fileID: 991178367938824947, guid: a77c2224cf60a2945bd31cfc300143d9, type: 3}
   prewarm: 12
+  popDuration: 0.12
+  startSizeRadiusRatio: 0.6
+  popOvershoot: 0.12
+  riseDistance: 1.4
+  separationWindow: 0.2
+  separationDistance: 0.4
+  fallbackGroupRadius: 1.2
+  sortingOrder: 6
+--- !u!223 &1411932603544097029
+Canvas:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2562744079903147333}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_RenderMode: 2
+  m_Camera: {fileID: 0}
+  m_PlaneDistance: 100
+  m_PixelPerfect: 0
+  m_ReceivesEvents: 1
+  m_OverrideSorting: 0
+  m_OverridePixelPerfect: 0
+  m_SortingBucketNormalizedSize: 0
+  m_VertexColorAlwaysGammaSpace: 0
+  m_AdditionalShaderChannelsFlag: 0
+  m_UpdateRectTransformForStandalone: 0
+  m_SortingLayerID: 0
+  m_SortingOrder: 6
+  m_TargetDisplay: 0
 --- !u!1 &5631248684435024480
 GameObject:
   m_ObjectHideFlags: 0
@@ -1648,6 +1680,8 @@ MonoBehaviour:
   title: "Zarlar\u0131n k\u0131r\u0131ld\u0131."
   body: "Kader seni geri \xE7ekiyor..."
   hint: '[R] Yeniden dene'
+  sanctuarySceneName: Sanctuary
+  currencyColorHex: f2c24f
   showDelay: 0.8
   fadeTime: 0.6
 --- !u!1 &7252924409816431599

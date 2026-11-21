@@ -38,11 +38,12 @@ namespace BrokenDice.Combat
                 if (isPlayer && !hurtPlayer) continue;
 
                 int amount = isPlayer ? 1 : Mathf.Max(1, enemyDamage);
-                Vector3 point = (d is Component c ? c.transform.position : center) + Vector3.up * 1.2f;
+                Transform target = d is Component c ? c.transform : null;
+                Vector3 point = (target != null ? target.position : center) + Vector3.up * 1.2f;
                 if (d.TakeDamage(new DamageInfo(amount, point, source, false)))
                 {
                     damaged++;
-                    if (!isPlayer) DamageNumbers.ShowDamage(point, amount, false);
+                    if (!isPlayer) DamageNumbers.ShowDamage(point, amount, false, target);
                 }
             }
             return damaged;

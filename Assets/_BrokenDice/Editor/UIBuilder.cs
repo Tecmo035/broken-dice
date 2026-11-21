@@ -486,6 +486,9 @@ namespace BrokenDice.EditorTools
 
             GameObject numbers = UIObject("DamageNumbers", world.transform);
             Stretch(numbers, 0f);
+            Canvas numbersCanvas = numbers.AddComponent<Canvas>();
+            numbersCanvas.overrideSorting = true;
+            numbersCanvas.sortingOrder = 6;
             Wire(numbers.AddComponent<DamageNumbers>(), "prefab", damageNumber);
 
             // Zar göstergesi: sol üst

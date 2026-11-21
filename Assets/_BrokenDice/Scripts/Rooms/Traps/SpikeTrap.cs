@@ -118,7 +118,7 @@ namespace BrokenDice.Rooms
                 Vector3 point = e.transform.position + Vector3.up * 1.2f;
                 if (e.Health.TakeDamage(new DamageInfo(enemyDamage, point, gameObject)))
                 {
-                    DamageNumbers.ShowDamage(point, enemyDamage, false);
+                    DamageNumbers.ShowDamage(point, enemyDamage, false, e.transform);
                     DamageNumbers.Show(point + Vector3.up * 0.5f, "DİKEN", UITextKey.Hint, 0.9f, 40f);
                 }
             }

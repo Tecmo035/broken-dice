@@ -57,7 +57,7 @@ namespace BrokenDice.Enemies
             Vector3 point = transform.position + Vector3.up * 1.4f;
             if (health.TakeDamage(new DamageInfo(amount, point, gameObject, false)))
             {
-                DamageNumbers.Show(point, amount.ToString(), UITextKey.EliteLabel, 0.9f, 40f);
+                DamageNumbers.ShowDamage(point, amount, UITextKey.EliteLabel, 0.9f, transform);
             }
 
             if (poisonTime <= 0f) { poisonDps = 0f; carry = 0f; }

@@ -1,29 +1,21 @@
-using TMPro;
 using UnityEngine;
 
 namespace BrokenDice.UI
 {
-    /// <summary>Tek bir uçan sayı. Dünya noktasını takip eder, yükselir ve kaybolur.</summary>
+    /// <summary>
+    /// Tek bir uçan sayı veya yazı.
+    /// Hasar sayıları ekran uzayında dümdüz yukarı yükselir (aynı düşmanda kısa sürede çıkan ek sayılar
+    /// sabit yatay ayrışma alır); zar sonucu hasarı zar yarıçapına oranlı boydan ease-out taşmayla büyür.
+    /// Serbest yazılar mevcut dikey yükselme ve popScale davranışını korur.
+    /// </summary>
     [RequireComponent(typeof(ThemedText))]
     public class DamageNumberView : MonoBehaviour
     {
         [Header("Genel Animasyon")]
         [SerializeField, Tooltip("Sayının toplam görünür kalma süresi (sn).")] private float lifetime = 0.8f;
-        [SerializeField, Tooltip("Klasik çıkış anındaki büyüme çarpanı.")] private float popScale = 1.6f;
-        [SerializeField, Tooltip("Klasik çıkış büyümesinin normale dönme süresi (sn).")] private float popTime = 0.12f;
+        [SerializeField, Tooltip("Zar dışı kaynaklarda çıkış anındaki büyüme çarpanı.")] private float popScale = 1.6f;
+        [SerializeField, Tooltip("Zar dışı kaynaklarda çıkış büyümesinin normale dönme süresi (sn).")] private float popTime = 0.12f;
         [SerializeField, Tooltip("Sönmeye başladığı an (0-1).")] private float fadeStart = 0.6f;
-
-        [Header("Zar Yüzünden Çıkış")]
-        [SerializeField, Min(0.01f), Tooltip("Zar yüzünden çıkarken normal boyuta büyüme ve fırlama süresi (sn).")]
-        private float facePopDuration = 0.12f;
-        [SerializeField, Min(0f), Tooltip("İlk fırlama sırasında sayının zar yüzünden uzaklaşacağı mesafe (birim).")]
-        private float facePopDistance = 0.6f;
-        [SerializeField, Range(0.1f, 1.5f), Tooltip("Başlangıçta sayının zar yarıçapına göre görünür boyut oranı.")]
-        private float faceStartSizeRadiusRatio = 0.6f;
-        [SerializeField, Min(0f), Tooltip("Fırlama yönünde kameraya doğru harekete eklenen yukarı yön ağırlığı.")]
-        private float facePopUpBias = 0.75f;
-        [SerializeField, Range(0f, 0.5f), Tooltip("Fırlama sonunda normal boyutun üstüne yapılan küçük taşma (pop) oranı.")]
-        private float facePopOvershoot = 0.16f;
 
         private ThemedText themed;
         private RectTransform rect;
@@ -34,14 +26,16 @@ namespace BrokenDice.UI
         private float rise;
         private float jitter;
 
-        // Zar yüzünden çıkış durumu
-        private bool fromDieFace;
-        private Transform followTransform;
-        private Vector3 followOffset;
-        private Vector3 facePopDirection;
-        private float faceStartRelativeScale = 0.45f;
-        private float horizontalOverlapOffset;
+        // Hasar sayısı hareketi: sabit yatay ayrışma, ekran uzayında dümdüz yükselme ve zar yüzü pop'u
+        private bool useDamageMotion;
+        private float separationWorldOffset;
+        private float riseWorldDistance;
+        private bool useDiePop;
+        private float diePopDuration;
+        private float diePopStartScaleFactor = 1f;
+        private float diePopOvershoot;
 
+        /// <summary>Serbest yazı veya zar sonucu gibi hasar dışındaki uçan metinleri oynatır.</summary>
         public void Play(DamageNumbers numbers, Vector3 world, string text, UITextKey key, float scale, float risePixels)
         {
             EnsureComponents();
@@ -53,12 +47,13 @@ namespace BrokenDice.UI
             jitter = Random.Range(-18f, 18f);
             age = 0f;
 
-            fromDieFace = false;
-            followTransform = null;
-            followOffset = Vector3.zero;
-            facePopDirection = Vector3.up;
-            faceStartRelativeScale = 1f;
-            horizontalOverlapOffset = 0f;
+            useDamageMotion = false;
+            separationWorldOffset = 0f;
+            riseWorldDistance = 0f;
+            useDiePop = false;
+            diePopDuration = 0f;
+            diePopStartScaleFactor = 1f;
+            diePopOvershoot = 0f;
 
             ApplyText(text, key);
             gameObject.SetActive(true);
@@ -67,38 +62,45 @@ namespace BrokenDice.UI
         }
 
         /// <summary>
-        /// Zarın kameraya dönük sonuç yüzünden fırlayan hasar sayısını oynatır.
-        /// İlk fırlama (pop) bittiğinde mevcut yükselme ve solma animasyonuyla devam eder.
+        /// Hasar sayısını ekran uzayında dümdüz yukarı yükselterek oynatır.
+        /// Aynı düşmanda kısa sürede çıkan ek sayılar için sabit yatay ayrışma uygular;
+        /// zar sonucu hasarında zar yarıçapına oranlı başlangıç boyundan ease-out ve küçük taşmayla büyür.
+        /// Mevcut renk, kritik görünümü ve solma süresini korur.
         /// </summary>
-        public void PlayFromDieFace(
+        public void PlayDamage(
             DamageNumbers numbers,
-            Vector3 faceWorldPosition,
-            Transform dieTransform,
-            Vector3 faceWorldOffset,
+            Vector3 worldOrigin,
+            float separationOffset,
+            float riseDistance,
+            bool fromDieFace,
             float dieRadius,
-            float overlapOffsetPixels,
+            float popDuration,
+            float startSizeRadiusRatio,
+            float popOvershoot,
             string text,
             UITextKey key,
-            float scale,
-            float risePixels)
+            float scale)
         {
             EnsureComponents();
 
             owner = numbers;
-            worldPosition = faceWorldPosition;
+            worldPosition = worldOrigin;
             baseScale = scale;
-            rise = risePixels;
+            rise = 0f;
             jitter = 0f;
             age = 0f;
 
-            fromDieFace = true;
-            followTransform = dieTransform;
-            followOffset = faceWorldOffset;
-            horizontalOverlapOffset = overlapOffsetPixels;
+            useDamageMotion = true;
+            separationWorldOffset = separationOffset;
+            riseWorldDistance = Mathf.Max(0f, riseDistance);
+            useDiePop = fromDieFace && dieRadius > 0f;
+            diePopDuration = Mathf.Max(0f, popDuration);
+            diePopOvershoot = Mathf.Max(0f, popOvershoot);
 
             ApplyText(text, key);
-            facePopDirection = ComputeFacePopDirection(faceWorldOffset);
-            faceStartRelativeScale = ComputeFaceStartRelativeScale(faceWorldPosition, dieRadius);
+            diePopStartScaleFactor = useDiePop
+                ? ComputeDieStartScaleFactor(worldOrigin, dieRadius, startSizeRadiusRatio, scale)
+                : 1f;
 
             gameObject.SetActive(true);
             transform.SetAsLastSibling();
@@ -119,55 +121,12 @@ namespace BrokenDice.UI
             themed.Text.alpha = 1f;
         }
 
-        private Vector3 ComputeFacePopDirection(Vector3 fallbackDir)
-        {
-            Camera cam = Camera.main;
-            if (cam != null)
-            {
-                Vector3 dir = -cam.transform.forward + cam.transform.up * facePopUpBias;
-                if (dir.sqrMagnitude > 0.0001f) return dir.normalized;
-            }
-
-            Vector3 fallback = (fallbackDir.sqrMagnitude > 0.0001f ? fallbackDir.normalized : Vector3.up) + Vector3.up * facePopUpBias;
-            return fallback.sqrMagnitude > 0.0001f ? fallback.normalized : Vector3.up;
-        }
-
-        /// <summary>
-        /// Başlangıç görünür yüksekliğini zar yarıçapının faceStartSizeRadiusRatio katına yaklaştıran
-        /// göreli ölçeği (baseScale'a oranla) hesaplar.
-        /// </summary>
-        private float ComputeFaceStartRelativeScale(Vector3 worldOrigin, float dieRadius)
-        {
-            Camera cam = Camera.main;
-            float fontSize = themed != null && themed.Text != null ? themed.Text.fontSize : 36f;
-            if (cam == null || owner == null || owner.Rect == null || dieRadius <= 0.0001f || fontSize <= 0.001f || baseScale <= 0.001f)
-            {
-                return 0.45f;
-            }
-
-            float desiredWorldHeight = dieRadius * faceStartSizeRadiusRatio;
-            if (!UIWorldUtility.WorldToLocal(owner.Rect, worldOrigin, out Vector2 localBottom)
-                || !UIWorldUtility.WorldToLocal(owner.Rect, worldOrigin + cam.transform.up * desiredWorldHeight, out Vector2 localTop))
-            {
-                return 0.45f;
-            }
-
-            float desiredLocalHeight = Vector2.Distance(localBottom, localTop);
-            // TextMeshPro rakamlarının görünür yüksekliği fontSize'ın yaklaşık 0,72 katıdır
-            float normalVisibleHeight = fontSize * 0.72f * baseScale;
-            if (normalVisibleHeight <= 0.001f) return 0.45f;
-
-            return Mathf.Clamp(desiredLocalHeight / normalVisibleHeight, 0.18f, 1f);
-        }
-
         private void Update()
         {
             // Hit-stop sırasında da akıcı kalsın diye gerçek zaman kullanılır
             age += Time.unscaledDeltaTime;
-            float totalLifetime = fromDieFace ? facePopDuration + lifetime : lifetime;
-            if (age >= totalLifetime)
+            if (age >= lifetime)
             {
-                followTransform = null;
                 owner.Release(this);
                 return;
             }
@@ -176,69 +135,94 @@ namespace BrokenDice.UI
 
         private void Refresh()
         {
-            if (fromDieFace)
+            float safeLifetime = Mathf.Max(0.001f, lifetime);
+            float t = Mathf.Clamp01(age / safeLifetime);
+
+            if (useDamageMotion)
             {
-                RefreshFromDieFace();
-                return;
+                RefreshDamagePosition();
             }
-
-            float t = age / lifetime;
-
-            if (UIWorldUtility.WorldToLocal(owner.Rect, worldPosition, out Vector2 local))
+            else if (UIWorldUtility.WorldToLocal(owner.Rect, worldPosition, out Vector2 local))
             {
                 float eased = 1f - (1f - t) * (1f - t);
                 rect.anchoredPosition = local + new Vector2(jitter, rise * eased);
             }
 
-            float pop = age < popTime ? Mathf.Lerp(popScale, 1f, age / popTime) : 1f;
-            rect.localScale = Vector3.one * (baseScale * pop);
-
-            themed.Text.alpha = t < fadeStart ? 1f : 1f - (t - fadeStart) / (1f - fadeStart);
-        }
-
-        private void RefreshFromDieFace()
-        {
-            float popDur = Mathf.Max(0.001f, facePopDuration);
-            bool inPop = age < popDur;
-
-            if (inPop && followTransform != null && followTransform.gameObject.activeInHierarchy)
+            float pop;
+            if (useDiePop)
             {
-                // Fırlama süresince zar can barının üstüne süzülüyorsa çıkış tabanı zarın yüzünü takip eder
-                worldPosition = followTransform.position + followOffset;
-            }
-            else if (!inPop)
-            {
-                // Pop bittiğinde zardan ayrıl; zar geri dönerken sayı dünyada yükselip solmaya devam etsin
-                followTransform = null;
-            }
-
-            float popP = Mathf.Clamp01(age / popDur);
-            float inv = 1f - popP;
-            float popEaseOut = 1f - inv * inv * inv;
-            Vector3 displayWorld = worldPosition + facePopDirection * (facePopDistance * popEaseOut);
-
-            float postT = inPop ? 0f : Mathf.Clamp01((age - popDur) / Mathf.Max(0.001f, lifetime));
-            if (UIWorldUtility.WorldToLocal(owner.Rect, displayWorld, out Vector2 local))
-            {
-                float riseEased = 1f - (1f - postT) * (1f - postT);
-                float xOffset = horizontalOverlapOffset * popEaseOut;
-                rect.anchoredPosition = local + new Vector2(xOffset, rise * riseEased);
-            }
-
-            float scaleFactor;
-            if (inPop)
-            {
-                // Ease-out ile normal boyuta büyür, arada küçük bir taşma (pop) yapıp 1'e oturur
-                float overshootBump = Mathf.Sin(popP * Mathf.PI) * popP * 1.725f * facePopOvershoot;
-                scaleFactor = Mathf.Lerp(faceStartRelativeScale, 1f, popEaseOut) + overshootBump;
+                pop = DamageNumberArcUtility.ComputeDiePopScaleFactor(
+                    age,
+                    diePopDuration,
+                    diePopStartScaleFactor,
+                    diePopOvershoot);
             }
             else
             {
-                scaleFactor = 1f;
+                pop = popTime > 0f && age < popTime ? Mathf.Lerp(popScale, 1f, age / popTime) : 1f;
             }
 
-            rect.localScale = Vector3.one * (baseScale * scaleFactor);
-            themed.Text.alpha = postT < fadeStart ? 1f : 1f - (postT - fadeStart) / (1f - fadeStart);
+            rect.localScale = Vector3.one * (baseScale * pop);
+
+            float fadeDenom = Mathf.Max(0.001f, 1f - fadeStart);
+            themed.Text.alpha = t < fadeStart ? 1f : 1f - (t - fadeStart) / fadeDenom;
+        }
+
+        private void RefreshDamagePosition()
+        {
+            // Sabit yatay ayrışma kameranın sağ vektörüyle, dümdüz yükselme kameranın yukarı vektörüyle hesaplanır
+            Camera cam = Camera.main;
+            Vector3 screenRight = cam != null ? cam.transform.right : Vector3.right;
+            Vector3 screenUp = cam != null ? cam.transform.up : Vector3.up;
+
+            float verticalOffset = DamageNumberArcUtility.ComputeVerticalRiseOffset(
+                age,
+                lifetime,
+                riseWorldDistance);
+
+            Vector3 displayWorld = worldPosition
+                + screenRight * separationWorldOffset
+                + screenUp * verticalOffset;
+
+            if (UIWorldUtility.WorldToLocal(owner.Rect, displayWorld, out Vector2 local))
+            {
+                rect.anchoredPosition = local;
+            }
+        }
+
+        /// <summary>
+        /// Zar yüzünden doğan sayının başlangıç görünür boyunu (zar yarıçapı × oran) UI yerel uzayına
+        /// yansıtarak normal ölçeğe göre başlangıç ölçek çarpanını hesaplar.
+        /// </summary>
+        private float ComputeDieStartScaleFactor(
+            Vector3 worldOrigin,
+            float dieRadius,
+            float startSizeRadiusRatio,
+            float normalScale)
+        {
+            if (dieRadius <= 0f || startSizeRadiusRatio <= 0f || themed == null || themed.Text == null || owner == null)
+            {
+                return 1f;
+            }
+
+            Camera cam = Camera.main;
+            Vector3 screenUp = cam != null ? cam.transform.up : Vector3.up;
+            float desiredWorldHeight = dieRadius * startSizeRadiusRatio;
+
+            if (!UIWorldUtility.WorldToLocal(owner.Rect, worldOrigin, out Vector2 originLocal)
+                || !UIWorldUtility.WorldToLocal(owner.Rect, worldOrigin + screenUp * desiredWorldHeight, out Vector2 topLocal))
+            {
+                return 1f;
+            }
+
+            float targetLocalHeight = Vector2.Distance(originLocal, topLocal);
+            if (targetLocalHeight <= 0.001f)
+            {
+                return 1f;
+            }
+
+            float normalLocalHeight = Mathf.Max(1f, themed.Text.fontSize * Mathf.Max(0.01f, normalScale));
+            return Mathf.Clamp(targetLocalHeight / normalLocalHeight, 0.05f, 1.5f);
         }
     }
 }
