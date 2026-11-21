@@ -5,6 +5,7 @@ using BrokenDice.Core;
 using BrokenDice.Dice;
 using BrokenDice.Enemies;
 using BrokenDice.Player;
+using BrokenDice.VFX;
 using Unity.AI.Navigation;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -74,11 +75,13 @@ namespace BrokenDice.EditorTools
             Material crackedMat = GetOrCreateMaterial("GB_ZarCatlak", new Color(0.55f, 0.20f, 0.15f));
             Material currencyMat = GetOrCreateMaterial("GB_Kirinti", new Color(1f, 0.82f, 0.35f), new Color(1f, 0.7f, 0.2f) * 1.5f);
 
-            // Zar görsel kütüphanesi: prefablar yeniden üretilse de kütüphane bağlantısı korunur
+            // Zar görsel ve efekt kütüphaneleri: prefablar yeniden üretilse de bağlantılar korunur
             DiceVisualLibrary diceLibrary = DiceVisualBuilder.EnsureLibrary();
+            VfxLibrary vfxLibrary = VfxBuilder.EnsureLibrary();
+            Material trailMaterial = VfxBuilder.EnsureTrailMaterial();
 
             // Prefablar (bağımlılık sırasıyla)
-            ThrownDie diePrefab = BuildDiePrefab(core.accent, diceLibrary);
+            ThrownDie diePrefab = BuildDiePrefab(core.accent, diceLibrary, vfxLibrary, trailMaterial);
             CrackedDiePickup crackedPrefab = BuildCrackedDiePrefab(crackedMat, diceLibrary);
             CurrencyPickup currencyPrefab = BuildCurrencyPrefab(currencyMat);
             core.enemies = EnemyBuilder.BuildAll(currencyPrefab, core.accent);
@@ -125,7 +128,7 @@ namespace BrokenDice.EditorTools
 
         // ------------------------------------------------------------------ Zar prefabları
 
-        private static ThrownDie BuildDiePrefab(Material mat, DiceVisualLibrary diceLibrary)
+        private static ThrownDie BuildDiePrefab(Material mat, DiceVisualLibrary diceLibrary, VfxLibrary vfxLibrary, Material trailMaterial)
         {
             GameObject root = new GameObject("Die");
             GameObject visual = new GameObject("Visual");
@@ -136,6 +139,14 @@ namespace BrokenDice.EditorTools
             Wire(die, "visual", visual.transform);
             Wire(die, "fallbackVisual", fallback);
             Wire(die, "visualLibrary", diceLibrary);
+
+            TrailRenderer trail = root.AddComponent<TrailRenderer>();
+            VfxBuilder.ConfigureFlightTrail(trail, trailMaterial);
+
+            DieVfx dieVfx = root.AddComponent<DieVfx>();
+            Wire(dieVfx, "die", die);
+            Wire(dieVfx, "vfxLibrary", vfxLibrary);
+            Wire(dieVfx, "flightTrail", trail);
 
             return Save(root, DiePrefabPath).GetComponent<ThrownDie>();
         }

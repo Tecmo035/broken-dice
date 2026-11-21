@@ -132,6 +132,8 @@ GameObject:
   m_Component:
   - component: {fileID: 3216953744622724687}
   - component: {fileID: 3240881047770736425}
+  - component: {fileID: 2055293020351739208}
+  - component: {fileID: 1125030135737099531}
   m_Layer: 0
   m_Name: Die
   m_TagString: Untagged
@@ -210,3 +212,174 @@ MonoBehaviour:
   visualLibrary: {fileID: 11400000, guid: d1c1d77672f96ec43a6d4ad9b56b7231, type: 2}
   resultTurnDuration: 0.15
   resultDisplayDuration: 0.35
+--- !u!96 &2055293020351739208
+TrailRenderer:
+  serializedVersion: 4
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6701593082946564969}
+  m_Enabled: 1
+  m_CastShadows: 0
+  m_ReceiveShadows: 0
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 0
+  m_LightProbeUsage: 0
+  m_ReflectionProbeUsage: 0
+  m_RayTracingMode: 0
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 4efb0b9c054454c4997dd74b37e61461, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_Time: 0.25
+  m_PreviewTimeScale: 1
+  m_Parameters:
+    serializedVersion: 3
+    widthMultiplier: 1
+    widthCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0.24
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 0.55
+        value: 0.11
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    colorGradient:
+      serializedVersion: 2
+      key0: {r: 0.95, g: 0.76, b: 0.31, a: 0.95}
+      key1: {r: 0.96, g: 0.46, b: 0.18, a: 0.65}
+      key2: {r: 0.82, g: 0.16, b: 0.16, a: 0}
+      key3: {r: 0, g: 0, b: 0, a: 0}
+      key4: {r: 0, g: 0, b: 0, a: 0}
+      key5: {r: 0, g: 0, b: 0, a: 0}
+      key6: {r: 0, g: 0, b: 0, a: 0}
+      key7: {r: 0, g: 0, b: 0, a: 0}
+      ctime0: 0
+      ctime1: 29491
+      ctime2: 65535
+      ctime3: 0
+      ctime4: 0
+      ctime5: 0
+      ctime6: 0
+      ctime7: 0
+      atime0: 0
+      atime1: 36044
+      atime2: 65535
+      atime3: 0
+      atime4: 0
+      atime5: 0
+      atime6: 0
+      atime7: 0
+      m_Mode: 0
+      m_ColorSpace: -1
+      m_NumColorKeys: 3
+      m_NumAlphaKeys: 3
+    numCornerVertices: 2
+    numCapVertices: 2
+    alignment: 0
+    textureMode: 0
+    textureScale: {x: 1, y: 1}
+    shadowBias: 0.5
+    generateLightingData: 0
+  m_MinVertexDistance: 0.08
+  m_Autodestruct: 0
+  m_Emitting: 0
+  m_ApplyActiveColorSpace: 1
+--- !u!114 &1125030135737099531
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6701593082946564969}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a081414b69423914fb3f9bceac87b1a8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BrokenDice.VFX.DieVfx
+  die: {fileID: 3240881047770736425}
+  vfxLibrary: {fileID: 11400000, guid: f5ac69f3e637be24db4176ddb4217846, type: 2}
+  flightTrail: {fileID: 2055293020351739208}
+  launchShakeStrength: 0.05
+  launchShakeDuration: 0.06
+  dashLaunchShakeStrength: 0.11
+  dashLaunchShakeDuration: 0.09
+  fallbackBaseEmission: 0.35
+  flightEmissionMultiplier: 1.5
+  spinStartEmissionMultiplier: 1
+  spinPeakEmissionMultiplier: 2.5
+  impactFlashDuration: 0.05
+  impactFlashColor: {r: 1, g: 1, b: 1, a: 1}
+  impactFlashEmission: 3.5
+  impactFlashBaseBoost: 2.5
+  resolveFlashDuration: 0.14
+  criticalFlashDuration: 0.24
+  resolveFlashColor: {r: 0.95, g: 0.76, b: 0.31, a: 1}
+  criticalFlashColor: {r: 1, g: 0.94, b: 0.72, a: 1}
+  resolveFlashEmission: 2.8
+  criticalFlashEmission: 4.6
+  resolveFlashBaseBoost: 1.3
+  criticalFlashBaseBoost: 1.75
+  resolveRingRadius: 1.35
+  resolveRingDuration: 0.28
+  resolveRingWidth: 0.14
+  criticalRingRadius: 2.4
+  criticalRingDuration: 0.36
+  criticalRingWidth: 0.22
+  resolveRingColor: {r: 0.95, g: 0.76, b: 0.31, a: 0.85}
+  criticalRingColor: {r: 1, g: 0.94, b: 0.68, a: 1}

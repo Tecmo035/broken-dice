@@ -97,6 +97,7 @@ namespace BrokenDice.Dice
         private Vector3 direction;
         private float travelled;
         private float timer;
+        private float currentSpinDuration;
         private IDamageable target;
         private Transform targetTransform;
         private Vector3 hoverOffset;
@@ -136,8 +137,40 @@ namespace BrokenDice.Dice
         private Quaternion resultTargetRotation;
         private Transform cachedCamera;
 
+        /// <summary>Zar fırlatıldığında tetiklenir (dash-atışı mı).</summary>
+        public event System.Action<bool> Launched;
+
+        /// <summary>Zar bir düşmana veya duvara çarptığında tetiklenir (çarpma noktası, düşman mı).</summary>
+        public event System.Action<Vector3, bool> Impacted;
+
+        /// <summary>Zarın sonucu açıldığında tetiklenir (sonuç, yüz sayısı, kritik mi, nokta).</summary>
+        public event System.Action<int, int, bool, Vector3> Resolved;
+
+        /// <summary>Zar sahibine dönmeye başladığında tetiklenir.</summary>
+        public event System.Action ReturnStarted;
+
+        /// <summary>Zar oyuncu tarafından yakalandığında tetiklenir.</summary>
+        public event System.Action Caught;
+
         /// <summary>Zarın durumu.</summary>
         public DieState State { get; private set; } = DieState.InHand;
+
+        /// <summary>Dönen görsel kök transformu.</summary>
+        public Transform VisualRoot => visual != null ? visual : transform;
+
+        /// <summary>Zarın kullandığı görsel kütüphane.</summary>
+        public DiceVisualLibrary VisualLibrary => visualLibrary;
+
+        /// <summary>Mevcut dönme aşamasının toplam süresi (sn).</summary>
+        public float CurrentSpinDuration => currentSpinDuration;
+
+        /// <summary>Dönme ilerlemesi (0–1). Her kare olay tetiklemez; dinleyen bileşen gerektiğinde hesaplar/okur.</summary>
+        public float SpinProgress => State == DieState.Spinning && currentSpinDuration > 0f
+            ? Mathf.Clamp01(1f - timer / currentSpinDuration)
+            : 0f;
+
+        /// <summary>Zarın yakalandığı el noktası (sahip varsa ThrowOrigin, yoksa zarın konumu).</summary>
+        public Vector3 CatchPoint => owner != null ? owner.ThrowOrigin : transform.position;
 
         /// <summary>Bu zarın yüz sayısı (d6, d8...). Zar Ustası'ndan kalıcı olarak yükseltilir.</summary>
         public int Faces
@@ -194,6 +227,7 @@ namespace BrokenDice.Dice
             State = DieState.Outbound;
             gameObject.SetActive(true);
             BrokenDice.Core.Haptics.Throw();
+            Launched?.Invoke(impact);
         }
 
         /// <summary>Zarı ele geri koyar (görünmez olur).</summary>
@@ -201,11 +235,18 @@ namespace BrokenDice.Dice
         {
             State = DieState.InHand;
             recalled = false;
+            currentSpinDuration = 0f;
             holdTimer = 0f;
             ClearResultDisplay();
             target = null;
             targetTransform = null;
             gameObject.SetActive(false);
+        }
+
+        /// <summary>Zar oyuncu tarafından yakalandığında DiceHand tarafından çağrılır.</summary>
+        internal void NotifyCaught()
+        {
+            Caught?.Invoke();
         }
 
         private void Update()
@@ -351,7 +392,9 @@ namespace BrokenDice.Dice
             hoverOffset = new Vector3(r.x, Random.Range(0f, 0.3f), r.y);
 
             timer = spinDuration * SpinMultiplier;
+            currentSpinDuration = timer;
             State = DieState.Spinning;
+            Impacted?.Invoke(transform.position, true);
         }
 
         /// <summary>
@@ -437,7 +480,9 @@ namespace BrokenDice.Dice
             targetTransform = null;
             spinningOnWall = true;
             timer = wallSpinDuration * SpinMultiplier;
+            currentSpinDuration = timer;
             State = DieState.Spinning;
+            Impacted?.Invoke(transform.position, false);
         }
 
         private void UpdateSpin(float dt)
@@ -626,6 +671,8 @@ namespace BrokenDice.Dice
                     }
                 }
 
+                Resolved?.Invoke(LastRoll, faces, critical, transform.position);
+
                 // Zarı tutan düşman: zar tutulurken gelen rakam kameraya dönük kalır
                 IDieHoldHandler holder = targetTransform.GetComponent<IDieHoldHandler>();
                 float hold = holder != null && target.IsAlive ? holder.GetHoldTime() : 0f;
@@ -635,6 +682,10 @@ namespace BrokenDice.Dice
                     DamageNumbers.Show(transform.position + Vector3.up * 0.4f, "TUTULDU", UITextKey.Hint, 1f, 40f);
                     return dealt;
                 }
+            }
+            else
+            {
+                Resolved?.Invoke(LastRoll, faces, false, transform.position);
             }
 
             // Sonuç kameraya dönüp kısa süre gösterildikten sonra sekme ya da dönüş başlar
@@ -885,8 +936,10 @@ namespace BrokenDice.Dice
             impactThrow = false;
             target = null;
             targetTransform = null;
+            currentSpinDuration = 0f;
             currentReturnSpeed = returnStartSpeed * SpeedMultiplier;
             State = DieState.Returning;
+            ReturnStarted?.Invoke();
         }
 
         /// <summary>

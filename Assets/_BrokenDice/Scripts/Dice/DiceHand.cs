@@ -50,6 +50,8 @@ namespace BrokenDice.Dice
         public event Action<DamageInfo> Damaged;
         /// <summary>Son zar çatlayınca bir kez.</summary>
         public event Action Died;
+        /// <summary>Geri dönen bir zar oyuncu tarafından yakalandığında tetiklenir.</summary>
+        public event Action<ThrownDie> Caught;
 
         // ---------------------------------------------------------------- Bilgiler
 
@@ -187,7 +189,9 @@ namespace BrokenDice.Dice
         /// <summary>Geri dönen zar yakalanınca ThrownDie çağırır.</summary>
         public void Catch(ThrownDie die)
         {
+            if (die != null) die.NotifyCaught();
             die.Stow();
+            Caught?.Invoke(die);
             Changed?.Invoke();
         }
 
