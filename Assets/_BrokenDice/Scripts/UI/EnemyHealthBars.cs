@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using BrokenDice.Combat;
 using UnityEngine;
 
@@ -14,6 +15,7 @@ namespace BrokenDice.UI
         [SerializeField, Tooltip("Elit düşmanların üstündeki yazı.")] private EliteLabelView labelPrefab;
 
         private static EnemyHealthBars instance;
+        private readonly Dictionary<Transform, EnemyHealthBarView> barsByAnchor = new Dictionary<Transform, EnemyHealthBarView>();
 
         public RectTransform Rect { get; private set; }
 
@@ -25,6 +27,7 @@ namespace BrokenDice.UI
 
         private void OnDestroy()
         {
+            barsByAnchor.Clear();
             if (instance == this) instance = null;
         }
 
@@ -34,6 +37,7 @@ namespace BrokenDice.UI
             if (instance == null || instance.prefab == null || health == null) return;
             EnemyHealthBarView view = Instantiate(instance.prefab, instance.transform);
             view.Bind(instance, health, anchor, height);
+            if (anchor != null) instance.barsByAnchor[anchor] = view;
         }
 
         /// <summary>Elit düşmanın üstüne özellik yazısı ekler.</summary>
@@ -42,6 +46,31 @@ namespace BrokenDice.UI
             if (instance == null || instance.labelPrefab == null || health == null) return;
             EliteLabelView view = Instantiate(instance.labelPrefab, instance.transform);
             view.Bind(instance, health, anchor, height, text);
+        }
+
+        /// <summary>
+        /// Verilen hedefe ait görünür bir can barı varsa dünya konumunu döndürür.
+        /// Can barı yoksa veya gizliyse false döner.
+        /// </summary>
+        public static bool TryGetVisibleHealthBarWorldPosition(Transform anchor, out Vector3 worldPosition)
+        {
+            worldPosition = Vector3.zero;
+            if (instance == null || anchor == null) return false;
+            if (!instance.barsByAnchor.TryGetValue(anchor, out EnemyHealthBarView view) || view == null) return false;
+            if (!view.IsVisible) return false;
+
+            worldPosition = view.WorldPosition;
+            return true;
+        }
+
+        /// <summary>Yok edilen can barını takip sözlüğünden çıkarır.</summary>
+        internal void Unregister(Transform anchor, EnemyHealthBarView view)
+        {
+            if (anchor == null) return;
+            if (barsByAnchor.TryGetValue(anchor, out EnemyHealthBarView existing) && existing == view)
+            {
+                barsByAnchor.Remove(anchor);
+            }
         }
     }
 }

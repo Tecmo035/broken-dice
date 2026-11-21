@@ -96,6 +96,7 @@ namespace BrokenDice.Dice
         [SerializeField, Tooltip("Yüz sayısına göre zar modelleri ve rakam yönleri kütüphanesi.")] private DiceVisualLibrary visualLibrary;
         [SerializeField, Min(0f), Tooltip("Sonuç gelince zarın rakamı kameraya döndürme süresi (sn).")] private float resultTurnDuration = 0.15f;
         [SerializeField, Min(0f), Tooltip("Sonucun kameraya dönük kalma süresi (sn; dönüş süresi dahil).")] private float resultDisplayDuration = 0.35f;
+        [SerializeField, Min(0f), Tooltip("Sonuç gösterilirken zarın düşman can barının üstünde bırakacağı boşluk (birim).")] private float resultHealthBarClearance = 0.3f;
 
         private static readonly RaycastHit[] Hits = new RaycastHit[16];
         private static readonly Collider[] ReturnHits = new Collider[16];
@@ -108,6 +109,7 @@ namespace BrokenDice.Dice
         private float currentSpinDuration;
         private IDamageable target;
         private Transform targetTransform;
+        private BrokenDice.Enemies.EnemyController targetEnemy;
         private Vector3 hoverOffset;
         private float currentReturnSpeed;
         private bool spinningOnWall;
@@ -143,6 +145,9 @@ namespace BrokenDice.Dice
         private float resultTurnElapsed;
         private Quaternion resultStartRotation;
         private Quaternion resultTargetRotation;
+        private Vector3 currentResultLocalFaceDir;
+        private Quaternion currentResultWorldRotation = Quaternion.identity;
+        private bool hasResultFaceOrientation;
         private Transform cachedCamera;
         private readonly List<Vector3> comboEventPositions = new List<Vector3>(5);
 
@@ -242,6 +247,7 @@ namespace BrokenDice.Dice
             ClearResultDisplay();
             target = null;
             targetTransform = null;
+            targetEnemy = null;
             State = DieState.Outbound;
             gameObject.SetActive(true);
             BrokenDice.Core.Haptics.Throw();
@@ -258,6 +264,7 @@ namespace BrokenDice.Dice
             ClearResultDisplay();
             target = null;
             targetTransform = null;
+            targetEnemy = null;
             gameObject.SetActive(false);
         }
 
@@ -394,6 +401,7 @@ namespace BrokenDice.Dice
             ClearResultDisplay();
             target = damageable;
             targetTransform = damageable is Component c ? c.transform : hitTransform;
+            targetEnemy = targetTransform != null ? targetTransform.GetComponent<BrokenDice.Enemies.EnemyController>() : null;
             spinningOnWall = false;
             homingTarget = null;
 
@@ -496,6 +504,7 @@ namespace BrokenDice.Dice
             impactThrow = false;
             target = null;
             targetTransform = null;
+            targetEnemy = null;
             spinningOnWall = true;
             timer = wallSpinDuration * SpinMultiplier;
             currentSpinDuration = timer;
@@ -507,7 +516,7 @@ namespace BrokenDice.Dice
         {
             if (targetTransform != null)
             {
-                Vector3 goal = targetTransform.position + Vector3.up * hoverHeight + hoverOffset;
+                Vector3 goal = GetSpinGoalPosition();
                 transform.position = Vector3.Lerp(transform.position, goal, 1f - Mathf.Exp(-followSharpness * dt));
             }
 
@@ -743,7 +752,8 @@ namespace BrokenDice.Dice
                 else if (target.TakeDamage(new DamageInfo(damage, point, source, critical)))
                 {
                     dealt = damage;
-                    DamageNumbers.ShowDamage(point, damage, critical);
+                    GetResultFaceDamageSpawn(out Vector3 facePos, out Vector3 faceOffset, out float dieRadius);
+                    DamageNumbers.ShowDamageFromDieFace(facePos, transform, faceOffset, dieRadius, damage, critical);
                     PlayFeedback(critical);
 
                     // Patlayan Talih: kritik vuruş etrafa yayılır
@@ -963,6 +973,9 @@ namespace BrokenDice.Dice
             Quaternion parentRot = v.parent != null ? v.parent.rotation : Quaternion.identity;
             resultStartRotation = v.localRotation;
             resultTargetRotation = Quaternion.Inverse(parentRot) * targetWorldRotation;
+            currentResultLocalFaceDir = localDir;
+            currentResultWorldRotation = targetWorldRotation;
+            hasResultFaceOrientation = true;
             resultTurnElapsed = 0f;
             showingResult = true;
 
@@ -998,11 +1011,129 @@ namespace BrokenDice.Dice
         private void ClearResultDisplay()
         {
             showingResult = false;
+            hasResultFaceOrientation = false;
             revealTimer = 0f;
             pendingBounce = false;
             pendingReturnStrikes = false;
             resultTurnElapsed = 0f;
             ApplyResultModelScale(0f);
+        }
+
+        /// <summary>
+        /// Dönerken mevcut hoverHeight konumunu, sonuç gösterilirken (görünür can barı varsa)
+        /// düşmanın can barının üstündeki dünya konumunu döndürür.
+        /// </summary>
+        private Vector3 GetSpinGoalPosition()
+        {
+            if (showingResult && !spinningOnWall && TryGetVisibleTargetHealthBarWorldPosition(out Vector3 barWorldPos))
+            {
+                float dieRadius = GetCurrentVisualRadius(true);
+                float targetY = DieFacePositionUtility.ComputeAboveHealthBarY(barWorldPos.y, dieRadius, resultHealthBarClearance);
+                return new Vector3(barWorldPos.x + hoverOffset.x, targetY, barWorldPos.z + hoverOffset.z);
+            }
+
+            return targetTransform.position + Vector3.up * hoverHeight + hoverOffset;
+        }
+
+        /// <summary>
+        /// Hedef düşmanın görünür bir can barı varsa dünya uzayındaki referans konumunu döndürür.
+        /// Can barı yoksa veya gizliyse false döner ve mevcut davranış korunur.
+        /// </summary>
+        private bool TryGetVisibleTargetHealthBarWorldPosition(out Vector3 barWorldPosition)
+        {
+            barWorldPosition = Vector3.zero;
+            if (targetTransform == null) return false;
+
+            // Normal, elit ve çağrılan düşmanlar: dünya üstündeki görünür EnemyHealthBar
+            if (EnemyHealthBars.TryGetVisibleHealthBarWorldPosition(targetTransform, out barWorldPosition))
+            {
+                return true;
+            }
+
+            // Boss ve mini boss: ekran üstü BossHealthBar aktifken düşmanın ölçekli can barı yüksekliği kullanılır
+            if (targetEnemy != null && targetEnemy.Definition != null && targetEnemy.Definition.isBoss
+                && BossHealthBar.IsShowingFor(targetEnemy.Health))
+            {
+                barWorldPosition = targetTransform.position + Vector3.up * targetEnemy.HealthBarWorldHeight;
+                return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>Zarın o anki görsel yarıçapı için temel yarıçap ve tüm boyut çarpanlarını toplar.</summary>
+        private void GetVisualScaleComponents(
+            bool useResultScale,
+            out float baseRadius,
+            out float visualScale,
+            out float sizeMultiplier,
+            out float resultScale)
+        {
+            Transform scaleRef = visual != null ? visual : transform;
+            Vector3 lossy = scaleRef.lossyScale;
+            float rootScale = Mathf.Max(Mathf.Abs(lossy.x), Mathf.Max(Mathf.Abs(lossy.y), Mathf.Abs(lossy.z)));
+            if (rootScale <= 0.0001f) rootScale = 1f;
+
+            baseRadius = DieFacePositionUtility.BaseModelRadius * rootScale;
+
+            if (visualLibrary != null && activeVisualModel != null)
+            {
+                visualScale = visualLibrary.VisualScale;
+                sizeMultiplier = visualLibrary.TryGetEntry(faces, out DiceVisualEntry entry) ? entry.SizeMultiplier : 1f;
+                resultScale = useResultScale ? visualLibrary.ResultScale : 1f;
+            }
+            else
+            {
+                visualScale = 1f;
+                sizeMultiplier = 1f;
+                resultScale = 1f;
+            }
+        }
+
+        private float GetCurrentVisualRadius(bool useResultScale)
+        {
+            GetVisualScaleComponents(useResultScale, out float baseRadius, out float visualScale, out float sizeMultiplier, out float resultScale);
+            return DieFacePositionUtility.ComputeDieRadius(baseRadius, visualScale, sizeMultiplier, resultScale);
+        }
+
+        /// <summary>
+        /// Hasar sayısının zarın kameraya dönük sonuç yüzündeki dünya doğuş konumunu ve yarıçapını hesaplar.
+        /// </summary>
+        private void GetResultFaceDamageSpawn(out Vector3 faceWorldPosition, out Vector3 faceWorldOffset, out float dieRadius)
+        {
+            GetVisualScaleComponents(showingResult, out float baseRadius, out float visualScale, out float sizeMultiplier, out float resultScale);
+            dieRadius = DieFacePositionUtility.ComputeDieRadius(baseRadius, visualScale, sizeMultiplier, resultScale);
+
+            Vector3 localDir;
+            Quaternion worldRot;
+            if (hasResultFaceOrientation)
+            {
+                localDir = currentResultLocalFaceDir;
+                worldRot = currentResultWorldRotation;
+            }
+            else if (visualLibrary != null && visualLibrary.TryGetFaceDirection(faces, LastRoll, out Vector3 libDir))
+            {
+                Transform v = visual != null ? visual : transform;
+                localDir = libDir;
+                worldRot = v.rotation;
+            }
+            else
+            {
+                // Yedek küp veya kütüphanesiz durum: kameraya bakan ön yüzey
+                Transform cam = GetCameraTransform();
+                localDir = cam != null ? -cam.forward : Vector3.up;
+                worldRot = Quaternion.identity;
+            }
+
+            faceWorldPosition = DieFacePositionUtility.ComputeFaceWorldPosition(
+                transform.position,
+                worldRot,
+                localDir,
+                baseRadius,
+                visualScale,
+                sizeMultiplier,
+                resultScale);
+            faceWorldOffset = faceWorldPosition - transform.position;
         }
 
         private Transform GetCameraTransform()
@@ -1030,6 +1161,7 @@ namespace BrokenDice.Dice
             impactThrow = false;
             target = null;
             targetTransform = null;
+            targetEnemy = null;
             currentSpinDuration = 0f;
             currentReturnSpeed = returnStartSpeed * SpeedMultiplier;
             State = DieState.Returning;

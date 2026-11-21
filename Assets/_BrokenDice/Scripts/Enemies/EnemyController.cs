@@ -81,6 +81,8 @@ namespace BrokenDice.Enemies
         private bool hasLineOfSight = true;
         private Vector3 repositionGoal;
         private bool repositioning;
+        private float healthBarWorldHeight;
+        private bool healthBarHeightInitialized;
         private readonly List<Telegraph> activeTelegraphs = new List<Telegraph>();
 
         /// <summary>Sahnedeki canlı düşmanlar (dalga sistemi oda temizliğini buradan sayar).</summary>
@@ -129,6 +131,11 @@ namespace BrokenDice.Enemies
         /// <summary>Merminin çıktığı yükseklik.</summary>
         public Vector3 ChestPosition => transform.position + Vector3.up * 1.2f;
 
+        /// <summary>Düşmanın dünya uzayındaki can barı yüksekliği (ölçek dahil; ölüm küçülmesinden etkilenmez).</summary>
+        public float HealthBarWorldHeight => healthBarHeightInitialized
+            ? healthBarWorldHeight
+            : (definition != null ? definition.healthBarHeight : 2.4f) * transform.localScale.y;
+
         // ---------------------------------------------------------------- Yaşam döngüsü
 
         private void Awake()
@@ -176,11 +183,13 @@ namespace BrokenDice.Enemies
 
         private void Start()
         {
+            healthBarWorldHeight = (definition != null ? definition.healthBarHeight : 2.4f) * transform.localScale.y;
+            healthBarHeightInitialized = true;
+
             // Bossun can barı ekranın üstündedir (BossHealthBar)
             if (definition != null && definition.isBoss) return;
-            float height = (definition != null ? definition.healthBarHeight : 2.4f) * transform.localScale.y;
-            EnemyHealthBars.Register(health, transform, height);
-            if (IsElite) EnemyHealthBars.RegisterLabel(health, transform, height + 0.45f, EliteLabel);
+            EnemyHealthBars.Register(health, transform, healthBarWorldHeight);
+            if (IsElite) EnemyHealthBars.RegisterLabel(health, transform, healthBarWorldHeight + 0.45f, EliteLabel);
         }
 
         // ---------------------------------------------------------------- Elit ve çağrılan

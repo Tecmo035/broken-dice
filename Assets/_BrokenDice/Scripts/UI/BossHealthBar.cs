@@ -44,6 +44,14 @@ namespace BrokenDice.UI
             if (instance != null) instance.hideTimer = delay;
         }
 
+        /// <summary>Verilen boss sağlığı için ekran üstü can barı şu an aktif ve görünür mü?</summary>
+        public static bool IsShowingFor(Health target)
+        {
+            if (instance == null || target == null || !instance.isActiveAndEnabled) return false;
+            if (instance.health != target || instance.barGroup == null) return false;
+            return instance.barGroup.alpha > 0.01f || instance.introTimer >= 0f;
+        }
+
         private void Bind(Health bossHealth, string title, string subtitle, float[] thresholds)
         {
             if (health != null) health.Changed -= OnChanged;

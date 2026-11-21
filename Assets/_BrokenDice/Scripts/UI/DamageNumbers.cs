@@ -11,11 +11,26 @@ namespace BrokenDice.UI
     [RequireComponent(typeof(RectTransform))]
     public class DamageNumbers : MonoBehaviour
     {
+        private struct RecentSpawn
+        {
+            public Vector3 WorldPosition;
+            public float Time;
+        }
+
         [SerializeField] private DamageNumberView prefab;
         [SerializeField, Tooltip("Başlangıçta hazırlanacak sayı adedi.")] private int prewarm = 12;
 
+        [Header("Çakışma Önleme")]
+        [SerializeField, Min(0f), Tooltip("Aynı noktaya gelen sayıların yatay kaydırılması için zaman penceresi (sn).")]
+        private float overlapWindow = 0.2f;
+        [SerializeField, Min(0f), Tooltip("İki sayının aynı noktada sayılması için dünya mesafesi eşiği (birim).")]
+        private float overlapWorldRadius = 0.65f;
+        [SerializeField, Min(0f), Tooltip("Aynı noktaya kısa sürede gelen sayılara uygulanan yatay kaydırma adımı (UI piksel).")]
+        private float overlapHorizontalStep = 46f;
+
         private static DamageNumbers instance;
         private readonly Stack<DamageNumberView> pool = new Stack<DamageNumberView>();
+        private readonly List<RecentSpawn> recentSpawns = new List<RecentSpawn>(16);
 
         public RectTransform Rect { get; private set; }
 
@@ -23,11 +38,13 @@ namespace BrokenDice.UI
         {
             instance = this;
             Rect = (RectTransform)transform;
+            recentSpawns.Clear();
             for (int i = 0; i < prewarm; i++) Release(Create());
         }
 
         private void OnDestroy()
         {
+            recentSpawns.Clear();
             if (instance == this) instance = null;
         }
 
@@ -35,6 +52,31 @@ namespace BrokenDice.UI
         public static void ShowDamage(Vector3 worldPosition, int amount, bool critical)
         {
             Show(worldPosition, amount.ToString(), critical ? UITextKey.DamageCritical : UITextKey.DamageNormal, critical ? 1.15f : 1f, 70f);
+        }
+
+        /// <summary>Zarın kameraya dönük sonuç yüzünden fırlayan hasar sayısını gösterir.</summary>
+        public static void ShowDamageFromDieFace(
+            Vector3 faceWorldPosition,
+            Transform dieTransform,
+            Vector3 faceWorldOffset,
+            float dieRadius,
+            int amount,
+            bool critical)
+        {
+            if (instance == null || instance.prefab == null) return;
+            float horizontalOffset = instance.ReserveHorizontalOverlapOffset(faceWorldPosition);
+            DamageNumberView view = instance.pool.Count > 0 ? instance.pool.Pop() : instance.Create();
+            view.PlayFromDieFace(
+                instance,
+                faceWorldPosition,
+                dieTransform,
+                faceWorldOffset,
+                dieRadius,
+                horizontalOffset,
+                amount.ToString(),
+                critical ? UITextKey.DamageCritical : UITextKey.DamageNormal,
+                critical ? 1.15f : 1f,
+                70f);
         }
 
         /// <summary>Zarın attığı sonucu gösterir (en yüksek yüz biraz daha büyük).</summary>
@@ -49,6 +91,39 @@ namespace BrokenDice.UI
             if (instance == null || instance.prefab == null) return;
             DamageNumberView view = instance.pool.Count > 0 ? instance.pool.Pop() : instance.Create();
             view.Play(instance, worldPosition, text, key, scale, rise);
+        }
+
+        /// <summary>
+        /// Son overlapWindow sn içinde aynı dünya noktası yakınında doğan sayıları sayar
+        /// ve üst üste binmemeleri için sırayla 0, +1, -1, +2, -2 adımlı yatay kaydırma döndürür.
+        /// </summary>
+        private float ReserveHorizontalOverlapOffset(Vector3 worldPosition)
+        {
+            float now = Time.unscaledTime;
+            float radiusSq = overlapWorldRadius * overlapWorldRadius;
+            int nearbyCount = 0;
+
+            for (int i = recentSpawns.Count - 1; i >= 0; i--)
+            {
+                if (now - recentSpawns[i].Time > overlapWindow)
+                {
+                    recentSpawns.RemoveAt(i);
+                    continue;
+                }
+
+                if ((recentSpawns[i].WorldPosition - worldPosition).sqrMagnitude <= radiusSq)
+                {
+                    nearbyCount++;
+                }
+            }
+
+            recentSpawns.Add(new RecentSpawn { WorldPosition = worldPosition, Time = now });
+
+            if (nearbyCount == 0 || overlapHorizontalStep <= 0f) return 0f;
+
+            int stepIndex = (nearbyCount + 1) / 2;
+            float sign = (nearbyCount % 2 == 1) ? 1f : -1f;
+            return sign * stepIndex * overlapHorizontalStep;
         }
 
         private DamageNumberView Create()

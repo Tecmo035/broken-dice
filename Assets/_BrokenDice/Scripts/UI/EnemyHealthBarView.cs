@@ -25,6 +25,23 @@ namespace BrokenDice.UI
         private CanvasGroup group;
         private RectTransform rect;
 
+        /// <summary>Can barının takip ettiği hedef transform.</summary>
+        public Transform Anchor => anchor;
+
+        /// <summary>Can barının dünya uzayındaki konumu.</summary>
+        public Vector3 WorldPosition => anchor != null ? anchor.position + Vector3.up * height : Vector3.zero;
+
+        /// <summary>Can barı şu an (veya bu karedeki hasar sonrası) görünür durumda mı?</summary>
+        public bool IsVisible
+        {
+            get
+            {
+                if (!isActiveAndEnabled || anchor == null || owner == null) return false;
+                if (hideWhenFull && ratio >= 1f && trailRatio >= 1f) return false;
+                return UIWorldUtility.WorldToLocal(owner.Rect, WorldPosition, out _);
+            }
+        }
+
         public void Bind(EnemyHealthBars bars, Health target, Transform follow, float offset)
         {
             owner = bars;
@@ -42,6 +59,7 @@ namespace BrokenDice.UI
 
         private void OnDestroy()
         {
+            if (owner != null) owner.Unregister(anchor, this);
             if (health != null)
             {
                 health.Changed -= OnChanged;
