@@ -9854,6 +9854,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7269c70b032474e4bbad7e1f6f9200d3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BrokenDice.VFX.PooledVfx
+  preserveColorSystems: []
+  beamLine: {fileID: 0}
+  animateBeamTravel: 0
+  baseLineWidth: 0.1
+  isLoopingEffect: 0
+  travelHeadPhase: 0.45
+  travelTailStart: 0.25
+  lineEndWidthRatio: 0.25
 --- !u!198 &5169508300933677414
 ParticleSystem:
   m_ObjectHideFlags: 0

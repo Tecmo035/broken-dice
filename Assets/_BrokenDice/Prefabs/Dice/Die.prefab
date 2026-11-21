@@ -359,6 +359,8 @@ MonoBehaviour:
   launchShakeDuration: 0.06
   dashLaunchShakeStrength: 0.11
   dashLaunchShakeDuration: 0.09
+  dashImpactExtraShakeStrength: 0.14
+  dashImpactExtraShakeDuration: 0.12
   fallbackBaseEmission: 0.35
   flightEmissionMultiplier: 1.5
   spinStartEmissionMultiplier: 1
@@ -375,6 +377,7 @@ MonoBehaviour:
   criticalFlashEmission: 4.6
   resolveFlashBaseBoost: 1.3
   criticalFlashBaseBoost: 1.75
+  showResultRing: 0
   resolveRingRadius: 1.35
   resolveRingDuration: 0.28
   resolveRingWidth: 0.14
@@ -383,3 +386,8 @@ MonoBehaviour:
   criticalRingWidth: 0.22
   resolveRingColor: {r: 0.95, g: 0.76, b: 0.31, a: 0.85}
   criticalRingColor: {r: 1, g: 0.94, b: 0.68, a: 1}
+  straightChainStepDelay: 0.055
+  straightCenterBurstDelay: 0.04
+  comboCenterHeightOffset: 0.85
+  showSpinRing: 0
+  spinRingVerticalOffset: -0.32

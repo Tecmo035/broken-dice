@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using BrokenDice.CameraSystem;
 using BrokenDice.Combat;
 using BrokenDice.Dice;
@@ -6,10 +7,9 @@ using UnityEngine;
 namespace BrokenDice.VFX
 {
     /// <summary>
-    /// ThrownDie olaylarını dinleyerek zarın tüm 1. faz görsel efektlerini yönetir:
-    /// fırlatma kıvılcımı + hafif sarsıntı, uçuş izi (TrailRenderer) ve ışıma artışı,
-    /// çarpma patlaması + 0,05 sn beyaz parlama, dönme ışıma artışı (×1 → ×2,5),
-    /// sonuç parlaması + şok dalgası (+ kritikte ışık sütunu ve kıvılcım yağmuru) ve yakalama parlaması.
+    /// ThrownDie olaylarını dinleyerek zarın 1. ve 2. faz görsel efektlerini yönetir:
+    /// fırlatma, uçuş izi, normal/dash çarpma, dönme ışıması ve (isteğe bağlı) dönme halkası,
+    /// normal/kritik sonuç, yakalama, kombo efektleri (ÇİFT/SERİ/ÜÇLÜ), kalkandan sekme ve Seken Zar izi.
     /// Update içinde ayırma (allocation) ve Find/GetComponent çağrısı yapmaz.
     /// </summary>
     public class DieVfx : MonoBehaviour
@@ -27,7 +27,7 @@ namespace BrokenDice.VFX
         [SerializeField, Tooltip("Uçuş ve dönüş sırasında açılan iz bileşeni. Boşsa aynı nesneden alınır.")]
         private TrailRenderer flightTrail;
 
-        [Header("Fırlatma Sarsıntısı")]
+        [Header("Fırlatma ve Dash Çarpma Sarsıntısı")]
         [SerializeField, Min(0f), Tooltip("Normal fırlatmada kamera sarsıntı şiddeti.")]
         private float launchShakeStrength = 0.05f;
 
@@ -39,6 +39,12 @@ namespace BrokenDice.VFX
 
         [SerializeField, Min(0f), Tooltip("Dash atışında kamera sarsıntı süresi (sn).")]
         private float dashLaunchShakeDuration = 0.09f;
+
+        [SerializeField, Min(0f), Tooltip("Dash atışı düşmana çarptığında eklenen hafif sarsıntı şiddeti.")]
+        private float dashImpactExtraShakeStrength = 0.14f;
+
+        [SerializeField, Min(0f), Tooltip("Dash atışı düşmana çarptığında eklenen hafif sarsıntı süresi (sn).")]
+        private float dashImpactExtraShakeDuration = 0.12f;
 
         [Header("Zar Işıması (Emission)")]
         [SerializeField, Min(0f), Tooltip("Zar görsel kütüphanesi atanmamışsa kullanılacak taban ışıma şiddeti.")]
@@ -93,6 +99,7 @@ namespace BrokenDice.VFX
         [Header("Sonuç Şok Dalgası")]
         [SerializeField, Tooltip("Sonuç anında yerde altın halka (RingPulse) gösterilsin mi? Kapalıyken normal ve kritik halka oluşturulmaz.")]
         private bool showResultRing = false;
+
         [SerializeField, Min(0.1f), Tooltip("Normal sonuç şok dalgası yarıçapı.")]
         private float resolveRingRadius = 1.35f;
 
@@ -117,17 +124,36 @@ namespace BrokenDice.VFX
         [SerializeField, Tooltip("Kritik sonuç şok dalgası rengi.")]
         private Color criticalRingColor = new Color(1f, 0.94f, 0.68f, 1f);
 
+        [Header("Kombo Efektleri")]
+        [SerializeField, Min(0.01f), Tooltip("SERİ kombosunda kıvılcım zincirinin her zar adımı arasındaki gecikme (sn).")]
+        private float straightChainStepDelay = 0.055f;
+
+        [SerializeField, Min(0f), Tooltip("SERİ kombosunda merkez patlamasının başlama gecikmesi (sn).")]
+        private float straightCenterBurstDelay = 0.04f;
+
+        [SerializeField, Tooltip("Merkez kombo patlamalarının zemin üstü yükseklik kaydırması.")]
+        private float comboCenterHeightOffset = 0.85f;
+
+        [Header("Dönme Halkası")]
+        [SerializeField, Tooltip("Zar düşmanın üstünde dönerken zarın altında yavaş dönen ince altın halka gösterilsin mi?")]
+        private bool showSpinRing = false;
+
+        [SerializeField, Tooltip("Dönme halkasının zara göre dikey kaydırması.")]
+        private float spinRingVerticalOffset = -0.32f;
+
         private MaterialPropertyBlock propertyBlock;
         private MeshRenderer[] cachedRenderers = System.Array.Empty<MeshRenderer>();
         private Color[] cachedBaseColors = System.Array.Empty<Color>();
         private int cachedFaces = -1;
         private bool subscribed;
 
-        // Dönme ve parlama çalışma durumu (Update içinde sıfır ayırma)
+        // Dönme, dash-atış, halka ve parlama çalışma durumu (Update içinde sıfır ayırma)
         private bool isSpinning;
+        private bool isDashThrowActive;
         private float spinElapsed;
         private float spinDuration = 0.8f;
         private float targetEmissionMultiplier = 1f;
+        private PooledVfx activeSpinRing;
 
         private float flashTimer;
         private float flashTotalDuration;
@@ -156,8 +182,10 @@ namespace BrokenDice.VFX
         private void OnDisable()
         {
             isSpinning = false;
+            isDashThrowActive = false;
             flashTimer = 0f;
             targetEmissionMultiplier = 1f;
+            StopSpinRing();
             SetTrailEmitting(false, true);
             ApplyDieVisual(1f, Color.black, 0f, 1f, 0f);
             materialDirty = false;
@@ -165,6 +193,7 @@ namespace BrokenDice.VFX
 
         private void OnDestroy()
         {
+            StopSpinRing();
             UnsubscribeEvents();
         }
 
@@ -179,6 +208,19 @@ namespace BrokenDice.VFX
                 float progress = spinDuration > 0.001f ? Mathf.Clamp01(spinElapsed / spinDuration) : 1f;
                 targetEmissionMultiplier = Mathf.Lerp(spinStartEmissionMultiplier, spinPeakEmissionMultiplier, progress);
                 needsApply = true;
+            }
+
+            if (activeSpinRing != null)
+            {
+                if (!showSpinRing || !isSpinning || !activeSpinRing.IsInUse)
+                {
+                    StopSpinRing();
+                }
+                else
+                {
+                    Vector3 pos = transform.position;
+                    activeSpinRing.transform.position = new Vector3(pos.x, pos.y + spinRingVerticalOffset, pos.z);
+                }
             }
 
             float flashWeight = 0f;
@@ -223,6 +265,9 @@ namespace BrokenDice.VFX
             die.Resolved += OnResolved;
             die.ReturnStarted += OnReturnStarted;
             die.Caught += OnCaught;
+            die.ComboTriggered += OnComboTriggered;
+            die.Deflected += OnDeflected;
+            die.Bounced += OnBounced;
         }
 
         private void UnsubscribeEvents()
@@ -235,13 +280,18 @@ namespace BrokenDice.VFX
             die.Resolved -= OnResolved;
             die.ReturnStarted -= OnReturnStarted;
             die.Caught -= OnCaught;
+            die.ComboTriggered -= OnComboTriggered;
+            die.Deflected -= OnDeflected;
+            die.Bounced -= OnBounced;
         }
 
         private void OnLaunched(bool isDashThrow)
         {
             RefreshRenderersIfNeeded();
+            isDashThrowActive = isDashThrow;
+            StopSpinRing();
 
-            SpawnEffect(VfxType.Launch, transform.position);
+            SpawnEffect(VfxType.Launch, transform.position, Quaternion.identity);
 
             if (IsometricCameraRig.Main != null)
             {
@@ -267,12 +317,35 @@ namespace BrokenDice.VFX
             // Dönme sırasında uçuş izi kapanır; mevcut kuyruk doğal sönümlenir
             SetTrailEmitting(false, false);
 
-            SpawnEffect(isEnemy ? VfxType.ImpactEnemy : VfxType.ImpactWall, point);
+            bool wasDashEnemyImpact = isEnemy && isDashThrowActive;
+            isDashThrowActive = false;
+
+            if (wasDashEnemyImpact)
+            {
+                SpawnEffect(VfxType.ImpactDash, point, Quaternion.identity);
+                if (IsometricCameraRig.Main != null && dashImpactExtraShakeStrength > 0f && dashImpactExtraShakeDuration > 0f)
+                {
+                    IsometricCameraRig.Main.Shake(dashImpactExtraShakeStrength, dashImpactExtraShakeDuration);
+                }
+            }
+            else
+            {
+                SpawnEffect(isEnemy ? VfxType.ImpactEnemy : VfxType.ImpactWall, point, Quaternion.identity);
+            }
 
             isSpinning = true;
             spinElapsed = 0f;
             spinDuration = die != null ? Mathf.Max(0.05f, die.CurrentSpinDuration) : 0.8f;
             targetEmissionMultiplier = spinStartEmissionMultiplier;
+
+            if (isEnemy && showSpinRing)
+            {
+                StartSpinRing();
+            }
+            else
+            {
+                StopSpinRing();
+            }
 
             if (isEnemy)
             {
@@ -287,17 +360,18 @@ namespace BrokenDice.VFX
         private void OnResolved(int roll, int faces, bool isCritical, Vector3 point)
         {
             isSpinning = false;
+            StopSpinRing();
             targetEmissionMultiplier = spinPeakEmissionMultiplier;
 
             if (isCritical)
             {
                 TriggerFlash(criticalFlashDuration, criticalFlashColor, criticalFlashEmission, criticalFlashBaseBoost, false);
-                SpawnEffect(VfxType.ResolveCritical, point);
+                SpawnEffect(VfxType.ResolveCritical, point, Quaternion.identity);
             }
             else
             {
                 TriggerFlash(resolveFlashDuration, resolveFlashColor, resolveFlashEmission, resolveFlashBaseBoost, false);
-                SpawnEffect(VfxType.Resolve, point);
+                SpawnEffect(VfxType.Resolve, point, Quaternion.identity);
             }
 
             // Yer halkası ayara bağlı; kapalıyken normal ve kritik halka hiç oluşturulmaz
@@ -307,6 +381,8 @@ namespace BrokenDice.VFX
         private void OnReturnStarted()
         {
             isSpinning = false;
+            isDashThrowActive = false;
+            StopSpinRing();
             targetEmissionMultiplier = flightEmissionMultiplier;
             materialDirty = true;
 
@@ -318,22 +394,119 @@ namespace BrokenDice.VFX
         private void OnCaught()
         {
             isSpinning = false;
+            isDashThrowActive = false;
             flashTimer = 0f;
             targetEmissionMultiplier = 1f;
+            StopSpinRing();
             SetTrailEmitting(false, true);
             ApplyDieVisual(1f, Color.black, 0f, 1f, 0f);
             materialDirty = false;
 
             Vector3 catchPoint = die != null ? die.CatchPoint : transform.position;
-            SpawnEffect(VfxType.Catch, catchPoint);
+            SpawnEffect(VfxType.Catch, catchPoint, Quaternion.identity);
+        }
+
+        private void OnDeflected(Vector3 point, Vector3 deflectDirection)
+        {
+            isDashThrowActive = false;
+            StopSpinRing();
+
+            Quaternion rot = deflectDirection.sqrMagnitude > 0.0001f
+                ? Quaternion.LookRotation(deflectDirection.normalized, Vector3.up)
+                : Quaternion.identity;
+            SpawnEffect(VfxType.ShieldDeflect, point, rot);
+        }
+
+        private void OnBounced(Vector3 fromPosition, Vector3 toPosition)
+        {
+            if (vfxLibrary == null || !Application.isPlaying) return;
+            VfxPool.Instance.SpawnLine(vfxLibrary, VfxType.RicochetTrail, fromPosition, toPosition);
+        }
+
+        private void OnComboTriggered(DiceComboType comboType, Vector3 center, IReadOnlyList<Vector3> diePositions)
+        {
+            if (vfxLibrary == null || !Application.isPlaying) return;
+
+            float intensity = vfxLibrary.IntensityMultiplier;
+            if (intensity <= 0.001f) return;
+
+            Vector3 burstCenter = center + Vector3.up * comboCenterHeightOffset;
+            VfxPool pool = VfxPool.Instance;
+
+            switch (comboType)
+            {
+                case DiceComboType.Pair:
+                    if (diePositions != null && diePositions.Count >= 2)
+                    {
+                        // İlk zar konumunda parlama + kıvılcım + ikinci zara ışık çizgisi; ikinci zar konumunda eşzamanlı parlama + kıvılcım
+                        pool.SpawnLine(vfxLibrary, VfxType.ComboPair, diePositions[0], diePositions[1]);
+                        pool.Spawn(vfxLibrary, VfxType.ComboPair, diePositions[1], Quaternion.identity);
+                    }
+                    else
+                    {
+                        pool.Spawn(vfxLibrary, VfxType.ComboPair, burstCenter, Quaternion.identity);
+                    }
+                    break;
+
+                case DiceComboType.Straight:
+                    if (diePositions != null && diePositions.Count >= 2)
+                    {
+                        // Zarlar arasında sırayla hızlı kıvılcım zinciri
+                        for (int i = 0; i < diePositions.Count - 1; i++)
+                        {
+                            pool.ScheduleLine(
+                                vfxLibrary,
+                                VfxType.ComboStraightChain,
+                                diePositions[i],
+                                diePositions[i + 1],
+                                i * straightChainStepDelay);
+                        }
+                    }
+                    pool.ScheduleSpawn(vfxLibrary, VfxType.ComboStraight, burstCenter, Quaternion.identity, straightCenterBurstDelay);
+                    break;
+
+                case DiceComboType.Triple:
+                    pool.Spawn(vfxLibrary, VfxType.ComboTriple, burstCenter, Quaternion.identity);
+                    if (vfxLibrary.EnableTripleScreenFlash && vfxLibrary.TripleScreenFlashAlpha > 0.001f)
+                    {
+                        ScreenFlashOverlay.Instance.Flash(
+                            vfxLibrary.TripleScreenFlashColor,
+                            vfxLibrary.TripleScreenFlashAlpha,
+                            vfxLibrary.TripleScreenFlashDuration,
+                            intensity);
+                    }
+                    break;
+            }
         }
 
         // ------------------------------------------------------------------ Yardımcılar
 
-        private void SpawnEffect(VfxType type, Vector3 position)
+        private void SpawnEffect(VfxType type, Vector3 position, Quaternion rotation)
         {
             if (vfxLibrary == null || !Application.isPlaying) return;
-            VfxPool.Instance.Spawn(vfxLibrary, type, position, Quaternion.identity);
+            VfxPool.Instance.Spawn(vfxLibrary, type, position, rotation);
+        }
+
+        private void StartSpinRing()
+        {
+            if (vfxLibrary == null || !Application.isPlaying) return;
+            StopSpinRing();
+
+            Vector3 pos = transform.position;
+            Vector3 ringPos = new Vector3(pos.x, pos.y + spinRingVerticalOffset, pos.z);
+            activeSpinRing = VfxPool.Instance.SpawnLoop(vfxLibrary, VfxType.SpinRing, ringPos, Quaternion.identity);
+        }
+
+        private void StopSpinRing()
+        {
+            if (activeSpinRing == null) return;
+            PooledVfx ring = activeSpinRing;
+            activeSpinRing = null;
+
+            if (ring.IsInUse && Application.isPlaying)
+            {
+                VfxPool.Instance.Return(ring);
+            }
         }
 
         private void SpawnShockwave(Vector3 point, bool isCritical)

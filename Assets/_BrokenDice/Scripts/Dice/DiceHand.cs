@@ -52,6 +52,12 @@ namespace BrokenDice.Dice
         public event Action Died;
         /// <summary>Geri dönen bir zar oyuncu tarafından yakalandığında tetiklenir.</summary>
         public event Action<ThrownDie> Caught;
+        /// <summary>Oyuncu hasar alıp bir zar çatladığında tetiklenir (çatlama noktası).</summary>
+        public event Action<Vector3> DieCracked;
+        /// <summary>Yerdeki çatlak zar toplandığında tetiklenir (toplama noktası).</summary>
+        public event Action<Vector3> PickupRestored;
+        /// <summary>Yerdeki çatlak zarın süresi dolup kaybolduğunda tetiklenir (kaybolma noktası).</summary>
+        public event Action<Vector3> CrackedPickupExpired;
 
         // ---------------------------------------------------------------- Bilgiler
 
@@ -229,6 +235,7 @@ namespace BrokenDice.Dice
             dice.Remove(victim);
             Destroy(victim.gameObject);
             SpawnCrackedDie(startPosition, dropPosition, victimFaces);
+            DieCracked?.Invoke(startPosition);
 
             invulnerableTimer = invulnerabilityAfterHit + (Modifiers != null ? Modifiers.InvulnerabilityBonus : 0f);
             BrokenDice.Core.RunStats.DieLost();
@@ -305,6 +312,7 @@ namespace BrokenDice.Dice
         {
             cracked.Remove(pickup);
             if (!dead && dice.Count < maxDice) CreateDie(pickup.Faces);
+            if (pickup != null) PickupRestored?.Invoke(pickup.transform.position);
             Changed?.Invoke();
         }
 
@@ -319,6 +327,7 @@ namespace BrokenDice.Dice
             {
                 CombatUtility.Explode(pickup.transform.position, 3f, Mathf.RoundToInt(mine), pickup.gameObject, false);
             }
+            if (pickup != null) CrackedPickupExpired?.Invoke(pickup.transform.position);
             Changed?.Invoke();
         }
 

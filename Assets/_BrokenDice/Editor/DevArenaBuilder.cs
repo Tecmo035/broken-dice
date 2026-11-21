@@ -82,10 +82,10 @@ namespace BrokenDice.EditorTools
 
             // Prefablar (bağımlılık sırasıyla)
             ThrownDie diePrefab = BuildDiePrefab(core.accent, diceLibrary, vfxLibrary, trailMaterial);
-            CrackedDiePickup crackedPrefab = BuildCrackedDiePrefab(crackedMat, diceLibrary);
+            CrackedDiePickup crackedPrefab = BuildCrackedDiePrefab(crackedMat, diceLibrary, vfxLibrary);
             CurrencyPickup currencyPrefab = BuildCurrencyPrefab(currencyMat);
             core.enemies = EnemyBuilder.BuildAll(currencyPrefab, core.accent);
-            core.player = BuildPlayerPrefab(playerMat, core.accent, diePrefab, crackedPrefab);
+            core.player = BuildPlayerPrefab(playerMat, core.accent, diePrefab, crackedPrefab, vfxLibrary);
             core.hud = UIBuilder.BuildPrefabs(false);
             BoonBuilder.EnsureBoons();
             return core;
@@ -151,7 +151,7 @@ namespace BrokenDice.EditorTools
             return Save(root, DiePrefabPath).GetComponent<ThrownDie>();
         }
 
-        private static CrackedDiePickup BuildCrackedDiePrefab(Material mat, DiceVisualLibrary diceLibrary)
+        private static CrackedDiePickup BuildCrackedDiePrefab(Material mat, DiceVisualLibrary diceLibrary, VfxLibrary vfxLibrary)
         {
             GameObject root = new GameObject("CrackedDie");
             GameObject visual = new GameObject("Visual");
@@ -163,6 +163,10 @@ namespace BrokenDice.EditorTools
             Wire(pickup, "visual", visual.transform);
             Wire(pickup, "fallbackVisual", fallback);
             Wire(pickup, "visualLibrary", diceLibrary);
+
+            CrackedDieVfx crackedVfx = root.AddComponent<CrackedDieVfx>();
+            Wire(crackedVfx, "pickup", pickup);
+            Wire(crackedVfx, "vfxLibrary", vfxLibrary);
 
             return Save(root, CrackedDiePrefabPath).GetComponent<CrackedDiePickup>();
         }
@@ -181,7 +185,7 @@ namespace BrokenDice.EditorTools
 
         // ------------------------------------------------------------------ Oyuncu
 
-        private static GameObject BuildPlayerPrefab(Material bodyMat, Material accentMat, ThrownDie diePrefab, CrackedDiePickup crackedPrefab)
+        private static GameObject BuildPlayerPrefab(Material bodyMat, Material accentMat, ThrownDie diePrefab, CrackedDiePickup crackedPrefab, VfxLibrary vfxLibrary)
         {
             // Kök nesnenin pivotu ayak hizasında
             GameObject root = new GameObject("Player");
@@ -197,12 +201,15 @@ namespace BrokenDice.EditorTools
             root.AddComponent<PlayerMotor>();
             root.AddComponent<CombatModifiers>();
             DiceHand hand = root.AddComponent<DiceHand>();
+            DiceHandVfx handVfx = root.AddComponent<DiceHandVfx>();
             root.AddComponent<BrokenDice.Boons.BoonInventory>();
             PlayerRoot playerRoot = root.AddComponent<PlayerRoot>();
             root.AddComponent<PlayerDiceAttack>();
 
             Wire(hand, "diePrefab", diePrefab);
             Wire(hand, "crackedDiePrefab", crackedPrefab);
+            Wire(handVfx, "diceHand", hand);
+            Wire(handVfx, "vfxLibrary", vfxLibrary);
 
             // Gövde (çarpışmayı CharacterController yaptığı için kendi collider'ı silinir)
             Primitive(PrimitiveType.Capsule, "Body", root.transform, new Vector3(0f, 1f, 0f), Vector3.one, bodyMat);

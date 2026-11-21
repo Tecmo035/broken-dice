@@ -40,6 +40,15 @@ namespace BrokenDice.Dice
         /// <summary>Kalan sürenin oranı (1 = yeni düştü, 0 = kayboluyor). HUD kullanır.</summary>
         public float Remaining01 => lifetime > 0f ? Mathf.Clamp01(remaining / lifetime) : 0f;
 
+        /// <summary>Kalan bekleme süresi (sn).</summary>
+        public float RemainingTime => remaining;
+
+        /// <summary>Son saniye uyarısının başladığı eşik süresi (sn).</summary>
+        public float BlinkTime => blinkTime;
+
+        /// <summary>Zar fırlama kavisini bitirip yerde beklemeye geçti mi?</summary>
+        public bool IsWaitingOnGround => !finished && age >= flightTime;
+
         /// <summary>Çatlayan zarın yüz sayısı (toplanınca aynı zar geri gelir).</summary>
         public int Faces
         {

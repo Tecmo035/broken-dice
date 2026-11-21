@@ -15,6 +15,14 @@ namespace BrokenDice.Dice
         Returning,  // Sahibine geri dönüyor
     }
 
+    /// <summary>Zar kombinasyonu türleri (görsel efekt ve geri bildirim olayları için).</summary>
+    public enum DiceComboType
+    {
+        Pair,       // ÇİFT
+        Straight,   // SERİ
+        Triple,     // ÜÇLÜ
+    }
+
     /// <summary>
     /// Fırlatılan tek bir zar.
     /// Akış: ileri uçar → düşmana değince tepesinde döner → sonuç gelir, hasar verir → bumerang gibi geri döner → yakalanır.
@@ -136,6 +144,7 @@ namespace BrokenDice.Dice
         private Quaternion resultStartRotation;
         private Quaternion resultTargetRotation;
         private Transform cachedCamera;
+        private readonly List<Vector3> comboEventPositions = new List<Vector3>(5);
 
         /// <summary>Zar fırlatıldığında tetiklenir (dash-atışı mı).</summary>
         public event System.Action<bool> Launched;
@@ -151,6 +160,15 @@ namespace BrokenDice.Dice
 
         /// <summary>Zar oyuncu tarafından yakalandığında tetiklenir.</summary>
         public event System.Action Caught;
+
+        /// <summary>Zar kombinasyonu (ÇİFT, SERİ, ÜÇLÜ) tetiklendiğinde çalışır (tür, merkez, zar konumları).</summary>
+        public event System.Action<DiceComboType, Vector3, IReadOnlyList<Vector3>> ComboTriggered;
+
+        /// <summary>Zar kalkandan sektiğinde tetiklenir (sekme noktası, sekme yönü).</summary>
+        public event System.Action<Vector3, Vector3> Deflected;
+
+        /// <summary>Seken Zar başka bir düşmana atladığında tetiklenir (başlangıç noktası, hedef noktası).</summary>
+        public event System.Action<Vector3, Vector3> Bounced;
 
         /// <summary>Zarın durumu.</summary>
         public DieState State { get; private set; } = DieState.InHand;
@@ -599,6 +617,7 @@ namespace BrokenDice.Dice
                 CombatUtility.Explode(center, comboTripleRadius, baseDamage, source, false, null, 0.7f);
                 SlowMotion.Play(0.3f, 0.35f);
                 BrokenDice.Core.Haptics.Play(0.8f, 1f, 0.3f);
+                NotifyComboTriggered(DiceComboType.Triple, center, group, rolls);
             }
             else if (straight)
             {
@@ -606,13 +625,85 @@ namespace BrokenDice.Dice
                 CombatUtility.Explode(center, comboPairRadius + 0.5f, Mathf.Max(5, Mathf.RoundToInt(baseDamage * 0.6f)), source, false, null, 0.45f);
                 foreach (ThrownDie d in group) if (d != null) d.Recall();
                 BrokenDice.Core.Haptics.Play(0.5f, 0.8f, 0.2f);
+                NotifyComboTriggered(DiceComboType.Straight, center, group, rolls);
             }
             else if (bestSame == 2)
             {
                 DamageNumbers.Show(textPos, "ÇİFT!", UITextKey.DamageCritical, 1.3f, 60f);
                 CombatUtility.Explode(center, comboPairRadius, Mathf.Max(5, baseDamage / 2), source, false, null, 0.35f);
                 BrokenDice.Core.Haptics.Play(0.4f, 0.6f, 0.15f);
+                NotifyComboTriggered(DiceComboType.Pair, center, group, rolls);
             }
+        }
+
+        /// <summary>Komboya katılan zarların konumlarını sıraya koyup ComboTriggered olayını tetikler.</summary>
+        private void NotifyComboTriggered(DiceComboType comboType, Vector3 center, List<ThrownDie> group, List<int> rolls)
+        {
+            if (ComboTriggered == null) return;
+
+            comboEventPositions.Clear();
+            int count = Mathf.Min(group.Count, rolls.Count);
+
+            if (comboType == DiceComboType.Pair)
+            {
+                int matchedRoll = -1;
+                for (int i = 0; i < count && matchedRoll < 0; i++)
+                {
+                    int same = 0;
+                    for (int j = 0; j < count; j++) if (rolls[j] == rolls[i]) same++;
+                    if (same == 2) matchedRoll = rolls[i];
+                }
+
+                for (int i = 0; i < count; i++)
+                {
+                    if (group[i] != null && (matchedRoll < 0 || rolls[i] == matchedRoll))
+                    {
+                        comboEventPositions.Add(group[i].transform.position);
+                    }
+                }
+            }
+            else if (comboType == DiceComboType.Straight)
+            {
+                int startRoll = -1;
+                for (int i = 0; i < count; i++)
+                {
+                    int r = rolls[i];
+                    if (rolls.Contains(r + 1) && rolls.Contains(r + 2))
+                    {
+                        if (startRoll < 0 || r < startRoll) startRoll = r;
+                    }
+                }
+
+                if (startRoll >= 0)
+                {
+                    int stepRoll = startRoll;
+                    for (int step = 0; step < count; step++)
+                    {
+                        bool found = false;
+                        for (int i = 0; i < count; i++)
+                        {
+                            if (group[i] != null && rolls[i] == stepRoll)
+                            {
+                                comboEventPositions.Add(group[i].transform.position);
+                                found = true;
+                                break;
+                            }
+                        }
+                        if (!found) break;
+                        stepRoll++;
+                    }
+                }
+            }
+
+            if (comboEventPositions.Count == 0)
+            {
+                for (int i = 0; i < group.Count; i++)
+                {
+                    if (group[i] != null) comboEventPositions.Add(group[i].transform.position);
+                }
+            }
+
+            ComboTriggered.Invoke(comboType, center, comboEventPositions);
         }
 
         /// <summary>Tek zarın sonucunu atar, hasarı uygular ve dönüşü başlatır. Verdiği hasarı döndürür.</summary>
@@ -713,10 +804,13 @@ namespace BrokenDice.Dice
             BrokenDice.Enemies.EnemyController next = CombatUtility.NearestEnemy(transform.position, ricochetRange, targetTransform);
             if (next == null) return false;
 
+            Vector3 fromPos = transform.position;
             bouncesLeft--;
             damageScale *= ricochetDamage;
             // Zar yeni hedefin üstüne süzülerek atlar (dönme konumuna doğru takip eder)
             BeginSpin(next.Health, next.transform);
+            Vector3 toPos = next.transform.position + Vector3.up * hoverHeight + hoverOffset;
+            Bounced?.Invoke(fromPos, toPos);
             return true;
         }
 
@@ -1090,6 +1184,7 @@ namespace BrokenDice.Dice
 
             deflectTimer = deflectDuration;
             deflectSpeed = deflectDistance / Mathf.Max(0.01f, deflectDuration);
+            Deflected?.Invoke(transform.position, deflectDir);
         }
 
         /// <summary>Yana sekme hareketi. Duvara çarparsa ya da süre biterse sekme biter, normal dönüş devam eder.</summary>

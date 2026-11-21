@@ -4,12 +4,24 @@ using UnityEngine;
 namespace BrokenDice.VFX
 {
     /// <summary>
-    /// Parçacık efektlerini önceden ayırıp yeniden kullanan efekt havuzu.
+    /// Parçacık ve ışık çizgisi efektlerini önceden ayırıp yeniden kullanan efekt havuzu.
     /// Her atışta Instantiate/Destroy yapmaz; süresi dolan efektleri otomatik olarak havuza döndürür.
-    /// Update döngüsünde bellek ayırması (allocation) yapmaz.
+    /// Sıralı kombo zincirleri için sabit boyutlu zamanlayıcı kuyruğu kullanır; Update'te bellek ayırmaz.
     /// </summary>
     public class VfxPool : MonoBehaviour
     {
+        private struct ScheduledSpawn
+        {
+            public VfxLibrary library;
+            public VfxType type;
+            public Vector3 position;
+            public Vector3 endPosition;
+            public Quaternion rotation;
+            public bool isLine;
+            public float remainingDelay;
+        }
+
+        private const int MaxScheduledSpawns = 32;
         private static VfxPool instance;
 
         [Header("Havuz Ayarları")]
@@ -19,9 +31,11 @@ namespace BrokenDice.VFX
         [SerializeField, Min(1), Tooltip("Her efekt türü için en fazla üretilebilecek örnek sayısı.")]
         private int maxPoolSize = 24;
 
-        private readonly Dictionary<GameObject, Stack<PooledVfx>> available = new Dictionary<GameObject, Stack<PooledVfx>>(8);
-        private readonly Dictionary<GameObject, int> createdCounts = new Dictionary<GameObject, int>(8);
-        private readonly List<PooledVfx> active = new List<PooledVfx>(64);
+        private readonly Dictionary<GameObject, Stack<PooledVfx>> available = new Dictionary<GameObject, Stack<PooledVfx>>(VfxLibrary.EffectCount);
+        private readonly Dictionary<GameObject, int> createdCounts = new Dictionary<GameObject, int>(VfxLibrary.EffectCount);
+        private readonly List<PooledVfx> active = new List<PooledVfx>(96);
+        private readonly ScheduledSpawn[] scheduled = new ScheduledSpawn[MaxScheduledSpawns];
+        private int scheduledCount;
 
         /// <summary>Her efekt türü için ön-hazırlama sayısı.</summary>
         public int InitialPoolSize
@@ -72,6 +86,7 @@ namespace BrokenDice.VFX
             available.Clear();
             createdCounts.Clear();
             active.Clear();
+            ClearScheduled();
         }
 
         private void Update()
@@ -79,9 +94,25 @@ namespace BrokenDice.VFX
             Tick(Time.deltaTime);
         }
 
-        /// <summary>Aktif efektlerin kalan süresini azaltır ve süresi bitenleri havuza döndürür (sıfır ayırma).</summary>
+        /// <summary>Zamanlanmış ve aktif efektleri günceller, süresi bitenleri havuza döndürür (sıfır ayırma).</summary>
         public void Tick(float deltaTime)
         {
+            for (int i = scheduledCount - 1; i >= 0; i--)
+            {
+                scheduled[i].remainingDelay -= deltaTime;
+                if (scheduled[i].remainingDelay > 0f) continue;
+
+                ScheduledSpawn job = scheduled[i];
+                int last = scheduledCount - 1;
+                scheduled[i] = scheduled[last];
+                scheduled[last] = default;
+                scheduledCount = last;
+
+                if (job.library == null) continue;
+                if (job.isLine) SpawnLine(job.library, job.type, job.position, job.endPosition);
+                else Spawn(job.library, job.type, job.position, job.rotation);
+            }
+
             for (int i = active.Count - 1; i >= 0; i--)
             {
                 PooledVfx item = active[i];
@@ -91,6 +122,10 @@ namespace BrokenDice.VFX
                     continue;
                 }
 
+                item.TickVisual(deltaTime);
+
+                if (item.IsManualRelease) continue;
+
                 item.RemainingTime -= deltaTime;
                 if (item.RemainingTime <= 0f)
                 {
@@ -99,17 +134,15 @@ namespace BrokenDice.VFX
             }
         }
 
-        /// <summary>Kütüphanedeki 6 efekti başlangıç sayısı kadar önceden hazırlar (zaten hazırlanmış olanları tekrar üretmez).</summary>
+        /// <summary>Kütüphanedeki tüm efekt türlerini başlangıç sayısı kadar önceden hazırlar.</summary>
         public void PrewarmLibrary(VfxLibrary library)
         {
             if (library == null) return;
 
-            PrewarmEntry(library.Launch);
-            PrewarmEntry(library.ImpactEnemy);
-            PrewarmEntry(library.ImpactWall);
-            PrewarmEntry(library.Resolve);
-            PrewarmEntry(library.ResolveCritical);
-            PrewarmEntry(library.Catch);
+            for (int i = 0; i < VfxLibrary.EffectCount; i++)
+            {
+                PrewarmEntry(library.GetEntry((VfxType)i));
+            }
         }
 
         /// <summary>Verilen prefab için havuzda en az count adet örnek hazır olmasını sağlar.</summary>
@@ -137,6 +170,12 @@ namespace BrokenDice.VFX
         /// <summary>Kütüphaneden verilen efekt türünü güncel Inspector ayarlarıyla oynatır.</summary>
         public PooledVfx Spawn(VfxLibrary library, VfxType type, Vector3 position, Quaternion rotation)
         {
+            return Spawn(library, type, position, rotation, 1f);
+        }
+
+        /// <summary>Kütüphaneden verilen efekt türünü isteğe bağlı süre çarpanıyla oynatır.</summary>
+        public PooledVfx Spawn(VfxLibrary library, VfxType type, Vector3 position, Quaternion rotation, float durationMultiplier)
+        {
             if (library == null) return null;
 
             float intensity = library.IntensityMultiplier;
@@ -144,7 +183,8 @@ namespace BrokenDice.VFX
 
             if (!library.TryGetEntry(type, out VfxEntry entry)) return null;
 
-            return Spawn(entry.Prefab, position, rotation, entry.Color, entry.Scale, entry.Duration, intensity);
+            float duration = Mathf.Max(0.05f, entry.Duration * Mathf.Max(0.1f, durationMultiplier));
+            return Spawn(entry.Prefab, position, rotation, entry.Color, entry.Scale, duration, intensity);
         }
 
         /// <summary>Verilen prefabı havuzdan alıp konumlandırır ve oynatır.</summary>
@@ -166,9 +206,114 @@ namespace BrokenDice.VFX
             t.SetPositionAndRotation(position, rotation);
             vfx.gameObject.SetActive(true);
             vfx.IsInUse = true;
+            vfx.IsManualRelease = false;
             vfx.Play(color, scale, duration, intensity);
             active.Add(vfx);
             return vfx;
+        }
+
+        /// <summary>İki dünya noktası arasına ışık çizgisi + parçacık efekti oynatır.</summary>
+        public PooledVfx SpawnLine(VfxLibrary library, VfxType type, Vector3 from, Vector3 to)
+        {
+            if (library == null) return null;
+
+            float intensity = library.IntensityMultiplier;
+            if (intensity <= 0.001f) return null;
+
+            if (!library.TryGetEntry(type, out VfxEntry entry)) return null;
+
+            return SpawnLine(entry.Prefab, from, to, entry.Color, entry.Scale, entry.Duration, intensity);
+        }
+
+        /// <summary>Verilen prefabı havuzdan alıp iki nokta arasında çizgi efekti olarak oynatır.</summary>
+        public PooledVfx SpawnLine(
+            GameObject prefab,
+            Vector3 from,
+            Vector3 to,
+            Color color,
+            float scale,
+            float duration,
+            float intensity = 1f)
+        {
+            if (prefab == null || intensity <= 0.001f) return null;
+
+            PooledVfx vfx = Acquire(prefab);
+            if (vfx == null) return null;
+
+            vfx.gameObject.SetActive(true);
+            vfx.IsInUse = true;
+            vfx.IsManualRelease = false;
+            vfx.PlayLine(from, to, color, scale, duration, intensity);
+            active.Add(vfx);
+            return vfx;
+        }
+
+        /// <summary>Döngüsel bir efekti (örn. dönme halkası) elle Return edilene kadar açık kalacak biçimde başlatır.</summary>
+        public PooledVfx SpawnLoop(VfxLibrary library, VfxType type, Vector3 position, Quaternion rotation)
+        {
+            if (library == null) return null;
+
+            float intensity = library.IntensityMultiplier;
+            if (intensity <= 0.001f) return null;
+
+            if (!library.TryGetEntry(type, out VfxEntry entry)) return null;
+
+            PooledVfx vfx = Acquire(entry.Prefab);
+            if (vfx == null) return null;
+
+            Transform t = vfx.transform;
+            t.SetPositionAndRotation(position, rotation);
+            vfx.gameObject.SetActive(true);
+            vfx.IsInUse = true;
+            vfx.IsManualRelease = true;
+            vfx.Play(entry.Color, entry.Scale, entry.Duration, intensity);
+            active.Add(vfx);
+            return vfx;
+        }
+
+        /// <summary>Verilen efekti gecikmeli olarak oynatılmak üzere sabit kuyruğa ekler (sıfır ayırma).</summary>
+        public void ScheduleSpawn(VfxLibrary library, VfxType type, Vector3 position, Quaternion rotation, float delay)
+        {
+            if (library == null) return;
+            if (delay <= 0.0001f)
+            {
+                Spawn(library, type, position, rotation);
+                return;
+            }
+            if (scheduledCount >= MaxScheduledSpawns) return;
+
+            scheduled[scheduledCount++] = new ScheduledSpawn
+            {
+                library = library,
+                type = type,
+                position = position,
+                rotation = rotation,
+                isLine = false,
+                remainingDelay = delay,
+            };
+        }
+
+        /// <summary>İki nokta arası çizgi efektini gecikmeli olarak oynatılmak üzere sabit kuyruğa ekler (sıfır ayırma).</summary>
+        public void ScheduleLine(VfxLibrary library, VfxType type, Vector3 from, Vector3 to, float delay)
+        {
+            if (library == null) return;
+            if (delay <= 0.0001f)
+            {
+                SpawnLine(library, type, from, to);
+                return;
+            }
+            if (scheduledCount >= MaxScheduledSpawns) return;
+
+            scheduled[scheduledCount++] = new ScheduledSpawn
+            {
+                library = library,
+                type = type,
+                position = from,
+                endPosition = to,
+                rotation = Quaternion.identity,
+                isLine = true,
+                remainingDelay = delay,
+            };
         }
 
         /// <summary>Bir efekt örneğini erken durdurup hemen havuza döndürür.</summary>
@@ -205,9 +350,14 @@ namespace BrokenDice.VFX
         /// <summary>Şu an sahnede oynatılan toplam aktif efekt sayısını döndürür.</summary>
         public int GetActiveCount() => active.Count;
 
-        /// <summary>Havuzdaki ve aktif tüm efekt örneklerini temizler.</summary>
+        /// <summary>Bekleyen gecikmeli efekt sayısını döndürür.</summary>
+        public int GetScheduledCount() => scheduledCount;
+
+        /// <summary>Havuzdaki, aktif ve zamanlanmış tüm efekt örneklerini temizler.</summary>
         public void Clear()
         {
+            ClearScheduled();
+
             for (int i = active.Count - 1; i >= 0; i--)
             {
                 DestroyPooledObject(active[i]);
@@ -225,6 +375,15 @@ namespace BrokenDice.VFX
 
             available.Clear();
             createdCounts.Clear();
+        }
+
+        private void ClearScheduled()
+        {
+            for (int i = 0; i < scheduledCount; i++)
+            {
+                scheduled[i] = default;
+            }
+            scheduledCount = 0;
         }
 
         private void PrewarmEntry(VfxEntry entry)
@@ -258,7 +417,7 @@ namespace BrokenDice.VFX
             for (int i = 0; i < active.Count; i++)
             {
                 PooledVfx candidate = active[i];
-                if (candidate != null && candidate.SourcePrefab == prefab)
+                if (candidate != null && candidate.SourcePrefab == prefab && !candidate.IsManualRelease)
                 {
                     active.RemoveAt(i);
                     candidate.StopImmediate();

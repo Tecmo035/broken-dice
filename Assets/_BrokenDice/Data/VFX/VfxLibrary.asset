@@ -43,3 +43,67 @@ MonoBehaviour:
     color: {r: 0.95, g: 0.76, b: 0.31, a: 1}
     scale: 0.9
     duration: 0.35
+  comboPair:
+    prefab: {fileID: 8153087733908198754, guid: 2182d0c4d1c85ab42ad90b8adf0ad3ea, type: 3}
+    color: {r: 0.98, g: 0.82, b: 0.38, a: 1}
+    scale: 1.05
+    duration: 0.48
+  comboStraight:
+    prefab: {fileID: 3527656149742605250, guid: 2e21b32dfe91c0446afc4cbed9f40de5, type: 3}
+    color: {r: 1, g: 0.88, b: 0.48, a: 1}
+    scale: 1.15
+    duration: 0.58
+  comboStraightChain:
+    prefab: {fileID: 397229776219695116, guid: f088313fb8c7e954b8d0b50443a0decd, type: 3}
+    color: {r: 1, g: 0.88, b: 0.48, a: 1}
+    scale: 1
+    duration: 0.22
+  comboTriple:
+    prefab: {fileID: 4142992286190964901, guid: 5eaec6180a4510d4498e8d97159d35ab, type: 3}
+    color: {r: 1, g: 0.95, b: 0.74, a: 1}
+    scale: 1.35
+    duration: 0.95
+  enableTripleScreenFlash: 1
+  tripleScreenFlashAlpha: 0.16
+  tripleScreenFlashDuration: 0.14
+  tripleScreenFlashColor: {r: 1, g: 0.95, b: 0.74, a: 1}
+  dieCracked:
+    prefab: {fileID: 4350694883431058464, guid: 8874b8dbd361ae742b874d8f6436db4e, type: 3}
+    color: {r: 0.639, g: 0.071, b: 0.165, a: 1}
+    scale: 1
+    duration: 0.62
+  crackedDiePulse:
+    prefab: {fileID: 6577598600081294406, guid: f0b9b4db786e05d42910e833ac9817a8, type: 3}
+    color: {r: 0.639, g: 0.071, b: 0.165, a: 0.75}
+    scale: 0.95
+    duration: 0.55
+  crackedPickupRestored:
+    prefab: {fileID: 2654403978468003112, guid: 513483de587ec2e4c894cd5f48bcd918, type: 3}
+    color: {r: 0.95, g: 0.76, b: 0.31, a: 1}
+    scale: 1
+    duration: 0.45
+  crackedPickupExpired:
+    prefab: {fileID: 6966407238751280006, guid: d7ea26a5e9253244ebcfaf640c9f00c7, type: 3}
+    color: {r: 0.6, g: 0.62, b: 0.66, a: 0.85}
+    scale: 1
+    duration: 0.65
+  impactDash:
+    prefab: {fileID: 4667642102430246460, guid: b2eb6f55f34ae2d429cb89f66e4ef749, type: 3}
+    color: {r: 1, g: 0.87, b: 0.46, a: 1}
+    scale: 1.38
+    duration: 0.72
+  shieldDeflect:
+    prefab: {fileID: 5714131399091451650, guid: f797818beac1c0446bf06db98fb6aae1, type: 3}
+    color: {r: 0.76, g: 0.9, b: 1, a: 1}
+    scale: 1
+    duration: 0.42
+  ricochetTrail:
+    prefab: {fileID: 2794819299073958391, guid: 110c4cd4aa5e757489a269fbd0845c39, type: 3}
+    color: {r: 0.98, g: 0.82, b: 0.38, a: 1}
+    scale: 1
+    duration: 0.15
+  spinRing:
+    prefab: {fileID: 7621177613296744540, guid: 5fc852a620ba56d428b41dac36a12cf1, type: 3}
+    color: {r: 0.95, g: 0.76, b: 0.31, a: 0.8}
+    scale: 1
+    duration: 1.2

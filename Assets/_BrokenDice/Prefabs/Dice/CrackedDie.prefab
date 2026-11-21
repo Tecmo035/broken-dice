@@ -10,6 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 7704325277581807530}
   - component: {fileID: 8913069256548718753}
+  - component: {fileID: 8894984615328855985}
   m_Layer: 0
   m_Name: CrackedDie
   m_TagString: Untagged
@@ -51,6 +52,24 @@ MonoBehaviour:
   visual: {fileID: 8708660451408289952}
   fallbackVisual: {fileID: 9027880198399288536}
   visualLibrary: {fileID: 11400000, guid: d1c1d77672f96ec43a6d4ad9b56b7231, type: 2}
+--- !u!114 &8894984615328855985
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1451406085700646185}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0d9259e19b70fa048afcc4cd02474099, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BrokenDice.VFX.CrackedDieVfx
+  pickup: {fileID: 8913069256548718753}
+  vfxLibrary: {fileID: 11400000, guid: f5ac69f3e637be24db4176ddb4217846, type: 2}
+  normalPulseInterval: 0.72
+  urgentPulseInterval: 0.24
+  urgentDurationMultiplier: 0.65
+  pulseVerticalOffset: -0.14
 --- !u!1 &6866051192719927218
 GameObject:
   m_ObjectHideFlags: 0
