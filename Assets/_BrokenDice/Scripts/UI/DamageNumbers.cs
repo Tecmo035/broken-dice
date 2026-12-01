@@ -45,6 +45,16 @@ namespace BrokenDice.UI
         [SerializeField, Min(0f), Tooltip("Hedef transform verilmediğinde iki sayının aynı düşmanda sayılması için dünya mesafesi eşiği (birim).")]
         private float fallbackGroupRadius = 1.2f;
 
+        [Header("Hasar Sayısı Yana Kayma")]
+        [SerializeField, Min(0f), Tooltip("Hasar sayılarının zarı kapatmamak için sağa/sola kayacağı temel mesafe (dünya birimi).")]
+        private float damageSideDistance = 0.9f;
+
+        [SerializeField, Min(0f), Tooltip("Aynı düşmanda kısa sürede çıkan her ek hasar sayısı için yana kaymaya eklenen mesafe.")]
+        private float damageSideStep = 0.35f;
+
+        [SerializeField, Min(0f), Tooltip("Hasar sayılarının yana kayarken yükseleceği mesafe (dünya birimi).")]
+        private float damageRise = 0.6f;
+
         [Header("Sıralama")]
         [SerializeField, Tooltip("Hasar sayılarının her zaman zarın ve can barlarının önünde çizilmesi için Canvas sıralama değeri (Sorting Order).")]
         private int sortingOrder = 6;
@@ -53,6 +63,7 @@ namespace BrokenDice.UI
         private readonly Stack<DamageNumberView> pool = new Stack<DamageNumberView>();
         private readonly List<RecentSpawn> recentSpawns = new List<RecentSpawn>(16);
         private Canvas sortingCanvas;
+        private bool nextSideRight = true;
 
         public RectTransform Rect { get; private set; }
 
@@ -100,7 +111,8 @@ namespace BrokenDice.UI
         public static void ShowDamage(Vector3 worldPosition, int amount, UITextKey key, float scale, Transform target = null)
         {
             if (instance == null || instance.prefab == null) return;
-            instance.SpawnDamage(worldPosition, amount.ToString(), key, scale, target, false, 0f);
+            float side = instance.ReserveSideOffset(worldPosition, target);
+            instance.SpawnDamage(worldPosition, amount.ToString(), key, scale, false, 0f, side, instance.damageRise);
         }
 
         /// <summary>
@@ -122,9 +134,21 @@ namespace BrokenDice.UI
                 amount.ToString(),
                 critical ? UITextKey.DamageCritical : UITextKey.DamageNormal,
                 critical ? 1.15f : 1f,
-                target,
                 dieRadius > 0f,
-                dieRadius);
+                dieRadius,
+                instance.ReserveSeparationOffset(faceWorldPosition, target),
+                instance.riseDistance);
+        }
+
+        /// <summary>
+        /// Zarın attığı sonucu, kameraya dönük yüzdeki rakamın yerinden ve boyundan büyüterek doğurur,
+        /// ardından dümdüz yukarı yükseltir (en yüksek yüz biraz daha büyük).
+        /// </summary>
+        public static void ShowRollFromDieFace(Vector3 faceWorldPosition, float dieRadius, int roll, bool isMax)
+        {
+            if (instance == null || instance.prefab == null) return;
+            instance.SpawnDamage(faceWorldPosition, roll.ToString(), UITextKey.DieResult, isMax ? 1.3f : 1f,
+                dieRadius > 0f, dieRadius, 0f, instance.riseDistance);
         }
 
         /// <summary>Zarın attığı sonucu gösterir (en yüksek yüz biraz daha büyük).</summary>
@@ -146,17 +170,17 @@ namespace BrokenDice.UI
             string text,
             UITextKey key,
             float scale,
-            Transform target,
             bool fromDieFace,
-            float dieRadius)
+            float dieRadius,
+            float signedSeparationOffset,
+            float rise)
         {
-            float signedSeparationOffset = ReserveSeparationOffset(worldOrigin, target);
             DamageNumberView view = pool.Count > 0 ? pool.Pop() : Create();
             view.PlayDamage(
                 this,
                 worldOrigin,
                 signedSeparationOffset,
-                riseDistance,
+                rise,
                 fromDieFace,
                 dieRadius,
                 popDuration,
@@ -172,6 +196,25 @@ namespace BrokenDice.UI
         /// İlk sayı ortada kalır (0), sonrakiler sırayla sağ (+d), sol (-d), sağ (+d), sol (-d) ayrışır.
         /// </summary>
         private float ReserveSeparationOffset(Vector3 worldPosition, Transform target)
+        {
+            int separationIndex = ReserveRecentIndex(worldPosition, target);
+            return DamageNumberArcUtility.ComputeSignedSeparationOffset(separationIndex, separationDistance);
+        }
+
+        /// <summary>
+        /// Hasar sayısının yana kayma ofsetini verir: yön her sayıda sağ/sol değişir,
+        /// aynı düşmanda kısa sürede çıkan her ek sayı biraz daha uzağa kayar.
+        /// </summary>
+        private float ReserveSideOffset(Vector3 worldPosition, Transform target)
+        {
+            int index = ReserveRecentIndex(worldPosition, target);
+            float sign = nextSideRight ? 1f : -1f;
+            nextSideRight = !nextSideRight;
+            return sign * (damageSideDistance + index * damageSideStep);
+        }
+
+        /// <summary>Aynı düşmanda separationWindow içinde daha önce çıkan sayı adedini döndürür ve bu sayıyı kaydeder.</summary>
+        private int ReserveRecentIndex(Vector3 worldPosition, Transform target)
         {
             float now = Time.unscaledTime;
             bool hasTarget = target != null;
@@ -205,7 +248,7 @@ namespace BrokenDice.UI
                 Time = now,
             });
 
-            return DamageNumberArcUtility.ComputeSignedSeparationOffset(separationIndex, separationDistance);
+            return separationIndex;
         }
 
         /// <summary>

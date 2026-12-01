@@ -181,7 +181,7 @@ namespace BrokenDice.UI
                 riseWorldDistance);
 
             Vector3 displayWorld = worldPosition
-                + screenRight * separationWorldOffset
+                + screenRight * (separationWorldOffset * DamageNumberArcUtility.ComputeVerticalRiseOffset(age, lifetime * 0.5f, 1f))
                 + screenUp * verticalOffset;
 
             if (UIWorldUtility.WorldToLocal(owner.Rect, displayWorld, out Vector2 local))

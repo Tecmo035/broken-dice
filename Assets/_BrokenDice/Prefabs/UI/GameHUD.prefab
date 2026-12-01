@@ -1260,6 +1260,9 @@ MonoBehaviour:
   separationWindow: 0.2
   separationDistance: 0.4
   fallbackGroupRadius: 1.2
+  damageSideDistance: 0.9
+  damageSideStep: 0.35
+  damageRise: 0.6
   sortingOrder: 6
 --- !u!223 &1411932603544097029
 Canvas:

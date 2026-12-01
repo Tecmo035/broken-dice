@@ -98,6 +98,9 @@ namespace BrokenDice.Dice
         [SerializeField, Min(0f), Tooltip("Sonucun kameraya dönük kalma süresi (sn; dönüş süresi dahil).")] private float resultDisplayDuration = 0.35f;
         [SerializeField, Min(0f), Tooltip("Sonuç gösterilirken zarın düşman can barının üstünde bırakacağı boşluk (birim).")] private float resultHealthBarClearance = 0.3f;
 
+        private const float PendingDamageArrivalDistance = 0.05f;
+        private const float PendingDamageMaxExtraDelay = 0.1f;
+
         private static readonly RaycastHit[] Hits = new RaycastHit[16];
         private static readonly Collider[] ReturnHits = new Collider[16];
         private static readonly RaycastHit[] SightHits = new RaycastHit[16];
@@ -146,10 +149,16 @@ namespace BrokenDice.Dice
         private Quaternion resultStartRotation;
         private Quaternion resultTargetRotation;
         private Vector3 currentResultLocalFaceDir;
-        private Quaternion currentResultWorldRotation = Quaternion.identity;
         private bool hasResultFaceOrientation;
         private Transform cachedCamera;
         private readonly List<Vector3> comboEventPositions = new List<Vector3>(5);
+
+        // Sonuç yüzü kameraya dönüp hedef konuma varınca gösterilecek bekleyen hasar sayısı
+        private bool hasPendingDamage;
+        private int pendingDamageAmount;
+        private bool pendingDamageCritical;
+        private Transform pendingDamageTarget;
+        private float pendingDamageElapsed;
 
         /// <summary>Zar fırlatıldığında tetiklenir (dash-atışı mı).</summary>
         public event System.Action<bool> Launched;
@@ -226,12 +235,19 @@ namespace BrokenDice.Dice
 
         private void OnDisable()
         {
+            FlushPendingDamageNumber();
             UnsubscribeVisualLibrary();
+        }
+
+        private void OnDestroy()
+        {
+            FlushPendingDamageNumber();
         }
 
         /// <summary>Zarı verilen yönde fırlatır.</summary>
         public void Launch(DiceHand hand, Vector3 origin, Vector3 aimDirection, Transform homing = null, bool impact = false)
         {
+            FlushPendingDamageNumber();
             recalled = false;
             homingTarget = homing;
             impactThrow = impact;
@@ -296,6 +312,8 @@ namespace BrokenDice.Dice
                 float speed = State == DieState.Spinning ? spinSpeed : 720f;
                 v.Rotate(new Vector3(0.7f, 1f, 0.3f), speed * dt, Space.Self);
             }
+
+            UpdatePendingDamageNumber(dt);
         }
 
         // ---------------------------------------------------------------- Uçuş
@@ -718,6 +736,9 @@ namespace BrokenDice.Dice
         /// <summary>Tek zarın sonucunu atar, hasarı uygular ve dönüşü başlatır. Verdiği hasarı döndürür.</summary>
         private int ResolveSingle()
         {
+            // Aynı zarda yeni bir çözümleme gelirse önceki bekleyen hasar sayısı kaybolmasın
+            FlushPendingDamageNumber();
+
             int dealt = 0;
             int faces = Mathf.Max(2, Faces);
             LastRoll = Random.Range(1, faces + 1);
@@ -726,8 +747,17 @@ namespace BrokenDice.Dice
             LastRoll = Mathf.Clamp(LastRoll, Mathf.Min(minRoll, faces), faces);
             bool isMax = DamageCalculator.IsCritical(LastRoll, faces, owner != null && owner.Modifiers != null ? owner.Modifiers.CritFaceBonus : 0);
 
-            DamageNumbers.ShowRoll(transform.position + Vector3.up * 0.5f, LastRoll, isMax);
+            // Zar modeli varken sonuç yüzünde zaten görünüyor; sadece yedek küpte ek sonuç yazısı gösterilir
             BeginResultDisplay();
+            // Sonuç rakamı, zar yüzü kameraya döndüğünde o yüzdeki rakamdan doğar; model yoksa eskisi gibi hemen gösterilir
+            if (visualLibrary == null || activeVisualModel == null || !showingResult)
+            {
+                DamageNumbers.ShowRoll(transform.position + Vector3.up * 0.5f, LastRoll, isMax);
+            }
+            else
+            {
+                QueuePendingDamageNumber(LastRoll, isMax, null);
+            }
 
             bool hitAliveTarget = !spinningOnWall && target != null && target.IsAlive && targetTransform != null;
             if (hitAliveTarget)
@@ -752,8 +782,8 @@ namespace BrokenDice.Dice
                 else if (target.TakeDamage(new DamageInfo(damage, point, source, critical)))
                 {
                     dealt = damage;
-                    GetResultFaceDamageSpawn(out Vector3 facePos, out Vector3 faceOffset, out float dieRadius);
-                    DamageNumbers.ShowDamageFromDieFace(facePos, transform, faceOffset, dieRadius, damage, critical, targetTransform);
+                    // Hasar sayısı zarın rakamını kapatmasın diye yana kayarak çıkar
+                    DamageNumbers.ShowDamage(point, damage, critical, targetTransform);
                     PlayFeedback(critical);
 
                     // Patlayan Talih: kritik vuruş etrafa yayılır
@@ -780,6 +810,7 @@ namespace BrokenDice.Dice
                 if (hold > 0f)
                 {
                     holdTimer = hold;
+                    FlushPendingDamageNumber();
                     DamageNumbers.Show(transform.position + Vector3.up * 0.4f, "TUTULDU", UITextKey.Hint, 1f, 40f);
                     return dealt;
                 }
@@ -974,7 +1005,6 @@ namespace BrokenDice.Dice
             resultStartRotation = v.localRotation;
             resultTargetRotation = Quaternion.Inverse(parentRot) * targetWorldRotation;
             currentResultLocalFaceDir = localDir;
-            currentResultWorldRotation = targetWorldRotation;
             hasResultFaceOrientation = true;
             resultTurnElapsed = 0f;
             showingResult = true;
@@ -1010,6 +1040,8 @@ namespace BrokenDice.Dice
 
         private void ClearResultDisplay()
         {
+            // Sonuç gösteriminden erken çıkılırsa (sekme, dönüş, geri çağırma vb.) bekleyen hasar sayısı kaybolmasın
+            FlushPendingDamageNumber();
             showingResult = false;
             hasResultFaceOrientation = false;
             revealTimer = 0f;
@@ -1019,20 +1051,87 @@ namespace BrokenDice.Dice
             ApplyResultModelScale(0f);
         }
 
+        /// <summary>Zar sonuç konumuna gelince gösterilmek üzere hasar sayısı kaydını beklemeye alır.</summary>
+        private void QueuePendingDamageNumber(int amount, bool critical, Transform damageTarget)
+        {
+            if (hasPendingDamage) FlushPendingDamageNumber();
+
+            hasPendingDamage = true;
+            pendingDamageAmount = amount;
+            pendingDamageCritical = critical;
+            pendingDamageTarget = damageTarget;
+            pendingDamageElapsed = 0f;
+        }
+
+        /// <summary>
+        /// Zar sonuç yüzünü kameraya döndürmeyi bitirip hedef konuma vardığında
+        /// (veya en geç resultTurnDuration + 0.1 sn sonra) bekleyen hasar sayısını gösterir.
+        /// </summary>
+        private void UpdatePendingDamageNumber(float dt)
+        {
+            if (!hasPendingDamage) return;
+
+            if (!showingResult)
+            {
+                FlushPendingDamageNumber();
+                return;
+            }
+
+            pendingDamageElapsed += dt;
+
+            float turnDuration = Mathf.Max(0f, resultTurnDuration);
+            bool turnCompleted = turnDuration <= 0.0001f
+                || (resultTurnElapsed >= turnDuration && pendingDamageElapsed >= turnDuration);
+            if (!turnCompleted) return;
+
+            bool timedOut = pendingDamageElapsed >= turnDuration + PendingDamageMaxExtraDelay;
+            bool arrived = targetTransform == null
+                || (transform.position - GetSpinGoalPosition()).sqrMagnitude < PendingDamageArrivalDistance * PendingDamageArrivalDistance;
+
+            if (arrived || timedOut)
+            {
+                FlushPendingDamageNumber();
+            }
+        }
+
+        /// <summary>Bekleyen hasar sayısı varsa zarın o anki gerçek yüz konumundan ve dönüşünden hemen gösterir.</summary>
+        private void FlushPendingDamageNumber()
+        {
+            if (!hasPendingDamage) return;
+
+            int amount = pendingDamageAmount;
+            bool critical = pendingDamageCritical;
+            Transform damageTarget = pendingDamageTarget;
+
+            hasPendingDamage = false;
+            pendingDamageAmount = 0;
+            pendingDamageCritical = false;
+            pendingDamageTarget = null;
+            pendingDamageElapsed = 0f;
+
+            GetResultFaceDamageSpawn(out Vector3 facePos, out Vector3 faceOffset, out float dieRadius);
+            DamageNumbers.ShowRollFromDieFace(facePos, dieRadius, amount, critical);
+        }
+
         /// <summary>
         /// Dönerken mevcut hoverHeight konumunu, sonuç gösterilirken (görünür can barı varsa)
         /// düşmanın can barının üstündeki dünya konumunu döndürür.
         /// </summary>
         private Vector3 GetSpinGoalPosition()
         {
-            if (showingResult && !spinningOnWall && TryGetVisibleTargetHealthBarWorldPosition(out Vector3 barWorldPos))
-            {
-                float dieRadius = GetCurrentVisualRadius(true);
-                float targetY = DieFacePositionUtility.ComputeAboveHealthBarY(barWorldPos.y, dieRadius, resultHealthBarClearance);
-                return new Vector3(barWorldPos.x + hoverOffset.x, targetY, barWorldPos.z + hoverOffset.z);
-            }
+            Vector3 basePos = targetTransform.position + Vector3.up * hoverHeight + hoverOffset;
+            if (spinningOnWall) return basePos;
 
-            return targetTransform.position + Vector3.up * hoverHeight + hoverOffset;
+            // Can barı görünür olmasa da düşmanın can barı yüksekliği kullanılır; zar barı hiç kapatmaz
+            float barY;
+            if (TryGetVisibleTargetHealthBarWorldPosition(out Vector3 barWorldPos)) barY = barWorldPos.y;
+            else if (targetEnemy != null) barY = targetTransform.position.y + targetEnemy.HealthBarWorldHeight;
+            else return basePos;
+
+            float dieRadius = GetCurrentVisualRadius(showingResult);
+            float targetY = DieFacePositionUtility.ComputeAboveHealthBarY(barY, dieRadius, resultHealthBarClearance);
+            basePos.y = Mathf.Max(basePos.y, targetY);
+            return basePos;
         }
 
         /// <summary>
@@ -1097,23 +1196,25 @@ namespace BrokenDice.Dice
         }
 
         /// <summary>
-        /// Hasar sayısının zarın kameraya dönük sonuç yüzündeki dünya doğuş konumunu ve yarıçapını hesaplar.
+        /// Hasar sayısının zarın o anki gerçek konumu, dönüşü ve ölçeğinden sonuç yüzündeki
+        /// dünya doğuş konumunu ve yarıçapını hesaplar.
         /// </summary>
         private void GetResultFaceDamageSpawn(out Vector3 faceWorldPosition, out Vector3 faceWorldOffset, out float dieRadius)
         {
-            GetVisualScaleComponents(showingResult, out float baseRadius, out float visualScale, out float sizeMultiplier, out float resultScale);
-            dieRadius = DieFacePositionUtility.ComputeDieRadius(baseRadius, visualScale, sizeMultiplier, resultScale);
+            Transform v = visual != null ? visual : transform;
+            GetVisualScaleComponents(showingResult, out float baseRadius, out float visualScale, out float sizeMultiplier, out float targetResultScale);
+            float activeResultScale = showingResult ? Mathf.Lerp(1f, targetResultScale, currentResultScaleT) : 1f;
+            dieRadius = DieFacePositionUtility.ComputeDieRadius(baseRadius, visualScale, sizeMultiplier, activeResultScale);
 
             Vector3 localDir;
             Quaternion worldRot;
             if (hasResultFaceOrientation)
             {
                 localDir = currentResultLocalFaceDir;
-                worldRot = currentResultWorldRotation;
+                worldRot = v.rotation;
             }
             else if (visualLibrary != null && visualLibrary.TryGetFaceDirection(faces, LastRoll, out Vector3 libDir))
             {
-                Transform v = visual != null ? visual : transform;
                 localDir = libDir;
                 worldRot = v.rotation;
             }
@@ -1125,14 +1226,15 @@ namespace BrokenDice.Dice
                 worldRot = Quaternion.identity;
             }
 
+            Vector3 dieCenter = v.position;
             faceWorldPosition = DieFacePositionUtility.ComputeFaceWorldPosition(
-                transform.position,
+                dieCenter,
                 worldRot,
                 localDir,
                 baseRadius,
                 visualScale,
                 sizeMultiplier,
-                resultScale);
+                activeResultScale);
             faceWorldOffset = faceWorldPosition - transform.position;
         }
 
