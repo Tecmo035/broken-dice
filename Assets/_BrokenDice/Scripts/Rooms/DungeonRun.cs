@@ -103,8 +103,18 @@ namespace BrokenDice.Rooms
         {
             RealmDefinition realm = Dungeon.realm;
 
-            // Oda sayısı her bölümde aynı kurala uyar; boss bölümünde son oda kesinlikle boss arenasıdır
-            TotalRooms = Random.Range(Mathf.Max(2, Dungeon.MinRooms), Mathf.Max(Dungeon.MinRooms, Dungeon.MaxRooms) + 1);
+            // Normal bölüm: dünyanın oda aralığı (son oda elit). Boss bölümü: 2–3 oda + boss arenası
+            if (Dungeon.isBossDungeon)
+            {
+                Vector2Int approach = Dungeon.bossApproachRooms;
+                int lo = Mathf.Max(1, Mathf.Min(approach.x, approach.y));
+                int hi = Mathf.Max(lo, Mathf.Max(approach.x, approach.y));
+                TotalRooms = Random.Range(lo, hi + 1) + 1;
+            }
+            else
+            {
+                TotalRooms = Random.Range(Mathf.Max(2, Dungeon.MinRooms), Mathf.Max(Dungeon.MinRooms, Dungeon.MaxRooms) + 1);
+            }
             bool isMiniBoss = false;
             if (Dungeon.isBossDungeon)
             {

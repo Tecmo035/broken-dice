@@ -18,6 +18,17 @@ namespace BrokenDice.Dungeons
         public RealmDefinition[] themes;
         [Tooltip("Dünya başına bölüm sayısı. Son bölüm boss bölümüdür.")] public int dungeonsPerWorld = 9;
 
+        [Header("Boss bölümü (X-9): arenadan önceki oda sayısı")]
+        [Tooltip("Boss bölümünde boss arenasından önceki oda sayısı (en az / en çok).")] public Vector2Int bossApproachRooms = new Vector2Int(2, 3);
+
+        [Header("Savaşsız odalar (normal bölümlerde ara odalara düşük ihtimalle karışır)")]
+        [Tooltip("Bir ara odanın boş oda (sadece geçiş) olma ihtimali.")] [Range(0f, 1f)] public float emptyRoomChance = 0.06f;
+        [Tooltip("Bir ara odanın tuzak odası (düşman yok, tuzaklar ve sonda ödül) olma ihtimali.")] [Range(0f, 1f)] public float trapRoomChance = 0.07f;
+        [Tooltip("Bir ara odanın ödül odası (sadece sandık) olma ihtimali.")] [Range(0f, 1f)] public float treasureRoomChance = 0.04f;
+        [Tooltip("Bir ara odanın NPC odası olma ihtimali (Maskeli Yabancı gibi gezgin NPC'ler için; şimdilik iskelet).")] [Range(0f, 1f)] public float npcRoomChance = 0f;
+        [Tooltip("Bir bölümde en fazla kaç savaşsız oda çıkabilir.")] public int maxNonCombatRoomsPerDungeon = 2;
+        [Tooltip("İlk bu kadar oda her zaman savaş odasıdır.")] public int nonCombatMinRoomIndex = 2;
+
         [Header("Oda sayısı: 1. dünya 5–9, her dünya +2, en çok 15–19")]
         public int firstWorldMinRooms = 5;
         public int roomGrowthPerWorld = 2;

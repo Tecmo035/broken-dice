@@ -26,6 +26,8 @@ namespace BrokenDice.Core
             public int version = Version;
             public int currency;
             public int highestUnlocked = 1;
+            /// <summary>Kaydın yazıldığı dünya düzeni (dünya başına bölüm). 0 = eski kayıt → mevcut düzen (9) sayılır.</summary>
+            public int dungeonsPerWorld;
             /// <summary>1-1 ilk kez bitirildiğinde verilen kalıcı hikâye zarı verildi mi (eski kayıtlarda yok → false).</summary>
             public bool firstDungeonDieGranted;
             public List<int> shards = new List<int>();
@@ -72,6 +74,7 @@ namespace BrokenDice.Core
                 {
                     currency = currency,
                     highestUnlocked = GameProgress.HighestUnlockedDungeon,
+                    dungeonsPerWorld = CurrentPerWorld,
                     firstDungeonDieGranted = GameProgress.FirstDungeonDieGranted,
                     shards = new List<int>(GameProgress.Shards),
                     placedShards = new List<int>(GameProgress.PlacedShards),
@@ -115,6 +118,16 @@ namespace BrokenDice.Core
                 return;
             }
 
+            // Göç: kayıt farklı bir dünya düzeniyle (ör. dünya başına 5 bölüm) yazıldıysa açık bölüm yeni düzene taşınır
+            bool layoutMigrated = false;
+            if (d.dungeonsPerWorld > 0 && d.dungeonsPerWorld != CurrentPerWorld)
+            {
+                int old = d.highestUnlocked;
+                d.highestUnlocked = WorldGenerator.RemapDungeonNumber(old, d.dungeonsPerWorld, CurrentPerWorld);
+                Debug.Log($"[Broken Dice] Kayıt yeni dünya düzenine taşındı: {d.dungeonsPerWorld} → {CurrentPerWorld} bölüm/dünya, açık bölüm {old} → {d.highestUnlocked}.");
+                layoutMigrated = true;
+            }
+
             Currency.Load(d.currency);
             PlayerStats.Load(d.strength, d.agility, d.intellect, d.vitality);
             PlayerStats.LoadVitalityDiceGranted(d.vitalityDiceGranted);
@@ -147,8 +160,10 @@ namespace BrokenDice.Core
                 Debug.Log($"[Broken Dice] Dayanıklılık zarı sayacı güncellendi: {d.vitalityDiceGranted} → {PlayerStats.VitalityDiceGranted}.");
 
             // Tek kayıt yazımı. Save, Load'u çağırmaz; özyineleme yok.
-            if (diceFixed || counterChanged) Save();
+            if (diceFixed || counterChanged || layoutMigrated) Save();
         }
+
+        private static int CurrentPerWorld => WorldCatalog.Instance != null ? Mathf.Max(1, WorldCatalog.Instance.dungeonsPerWorld) : 9;
 
         /// <summary>İki zar listesi aynı sırada aynı yüzleri mi taşıyor? (null boş liste sayılır)</summary>
         private static bool SameList(List<int> a, List<int> b)
