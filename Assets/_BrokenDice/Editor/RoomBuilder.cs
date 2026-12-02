@@ -21,7 +21,7 @@ namespace BrokenDice.EditorTools
     /// Room bileşenindeki karşılaşma dosyasını (WaveSpawner > Encounter) ayarla ve DungeonRun'ın havuzuna ekle.
     /// Not: Bu menü oda prefablarını yeniden oluşturur; elle düzenlediğin odalara farklı isim ver.
     /// </summary>
-    public static class RoomBuilder
+    public static partial class RoomBuilder
     {
         private const string Root = "Assets/_BrokenDice";
         private const string RoomPrefabDir = Root + "/Prefabs/Rooms";
@@ -200,6 +200,9 @@ namespace BrokenDice.EditorTools
 
             // İkinci dünya: Çürük Orman (odaları, düşmanları, Çürük Cadı ve Çürüme gücü)
             BuildForest(core, pool, m);
+
+            // Savaşsız odalar (boş, NPC, tuzak, ödül) her iki diyar için
+            BuildNonCombatRooms();
 
             // Sahne
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);

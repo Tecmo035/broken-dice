@@ -29,6 +29,16 @@ MonoBehaviour:
   eliteRooms:
   - {fileID: 3121703774979006679, guid: e1316bfb0bb7f174e9629ab9e55768b5, type: 3}
   bossArena: {fileID: 8013878650729135563, guid: 5d924e4ef841b494698060740362dd03, type: 3}
+  handmadeRooms: []
+  mirrorHandmadeRooms: 1
+  emptyRooms:
+  - {fileID: 7331403999551063746, guid: c4d7270c862c03f44bc97f87f8d8d7e1, type: 3}
+  npcRooms:
+  - {fileID: 5420019220024927636, guid: 5d672c3b816103542ad6ee08c2e8e59a, type: 3}
+  trapRooms:
+  - {fileID: 1731934907894628820, guid: add8fbdc32e1f614f94c2f6d8061546d, type: 3}
+  treasureRooms:
+  - {fileID: 6431591269444594801, guid: e952507b285449c4099abd5cfe74ca58, type: 3}
   miniBossDungeonIndex: 0
   miniBossRoom: {fileID: 0}
   facePower: {fileID: 11400000, guid: cec1cef7cb1f26b40a5790aae0942f72, type: 2}

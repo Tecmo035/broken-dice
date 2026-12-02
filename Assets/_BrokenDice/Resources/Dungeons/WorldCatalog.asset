@@ -16,6 +16,13 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 4149267211cf1f349a9e53d1c683f467, type: 2}
   - {fileID: 11400000, guid: 93863d689906e1247b6c2b945f8d8136, type: 2}
   dungeonsPerWorld: 9
+  bossApproachRooms: {x: 2, y: 3}
+  emptyRoomChance: 0.06
+  trapRoomChance: 0.07
+  treasureRoomChance: 0.04
+  npcRoomChance: 0
+  maxNonCombatRoomsPerDungeon: 2
+  nonCombatMinRoomIndex: 2
   firstWorldMinRooms: 5
   roomGrowthPerWorld: 2
   roomSpread: 4

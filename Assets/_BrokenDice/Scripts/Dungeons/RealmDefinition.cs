@@ -4,8 +4,8 @@ using UnityEngine;
 namespace BrokenDice.Dungeons
 {
     /// <summary>
-    /// Bir diyarın verisi (örn. Mahzen): odaları, oda sayısı aralığı ve 5 zindanı.
-    /// Her diyarın kendi görünümü, düşmanları ve bossu vardır; 5. zindanı boss zindanıdır.
+    /// Bir diyarın verisi (örn. Mahzen): odaları, oda sayısı aralığı ve bossu.
+    /// Bölümler WorldGenerator ile üretilir (dünya başına 9; X-9 boss bölümü). "dungeons" listesi eski elle bağlanmış veridir.
     /// </summary>
     [CreateAssetMenu(menuName = "Broken Dice/Diyar", fileName = "Realm_")]
     public class RealmDefinition : ScriptableObject
@@ -23,6 +23,27 @@ namespace BrokenDice.Dungeons
         [Tooltip("Normal odalar bu havuzdan rastgele seçilir.")] public Room[] normalRooms;
         [Tooltip("Zindanın son odası (elit) bu havuzdan seçilir.")] public Room[] eliteRooms;
         [Tooltip("Boss bölümünün son odası.")] public Room bossArena;
+
+        [Header("Elle tasarlanan odalar (Broken Dice > Boş Oda Oluştur)")]
+        [Tooltip("Elle yapılmış savaş odaları. Varsa rastgele/üretilmiş odalardan önce tercih edilir; bir bölümde aynısı tekrar gelmez.")]
+        public Room[] handmadeRooms;
+        [Tooltip("Elle odalar yatayda aynalanarak ikinci bir varyant olarak da kullanılsın mı?")] public bool mirrorHandmadeRooms = true;
+
+        [Header("Savaşsız odalar (oranlar WorldCatalog'da)")]
+        [Tooltip("Boş odalar: sadece geçiş.")] public Room[] emptyRooms;
+        [Tooltip("NPC odaları: bir karakterin durduğu güvenli oda.")] public Room[] npcRooms;
+        [Tooltip("Tuzak odaları: düşman yok, tuzaklar ve sonda ödül.")] public Room[] trapRooms;
+        [Tooltip("Ödül odaları: sadece sandık.")] public Room[] treasureRooms;
+
+        /// <summary>Verilen savaşsız tür için oda havuzu (yoksa null).</summary>
+        public Room[] PoolFor(RoomKind kind) => kind switch
+        {
+            RoomKind.Empty => emptyRooms,
+            RoomKind.Npc => npcRooms,
+            RoomKind.Trap => trapRooms,
+            RoomKind.Treasure => treasureRooms,
+            _ => null,
+        };
 
         [Header("Mini boss")]
         [Tooltip("Dünya içi bölüm sırası (ör. 8 = 1-8). 0 ise bu diyarda mini boss yok.")] public int miniBossDungeonIndex;

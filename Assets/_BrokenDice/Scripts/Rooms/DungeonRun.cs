@@ -36,8 +36,21 @@ namespace BrokenDice.Rooms
         public int TotalRooms { get; private set; }
         public Room CurrentRoom { get; private set; }
 
+        /// <summary>Seçilmiş oda: prefab ve aynalanmış mı (elle odaların ikinci varyantı).</summary>
+        private struct RoomPick
+        {
+            public Room room;
+            public bool mirrored;
+            public RoomPick(Room room, bool mirrored = false) { this.room = room; this.mirrored = mirrored; }
+        }
+
         private Room finalRoom;
         private readonly List<Room> usedRooms = new List<Room>();
+        // Bu koşuda gelmiş elle oda varyantları (prefab + aynalı): bir bölümde aynı oda tekrar gelmez
+        private readonly HashSet<(Room, bool)> usedHandmade = new HashSet<(Room, bool)>();
+        // Açılan her kapının götüreceği oda (savaşsız odalar kapı açılırken belirlenir ki işaret doğru görünsün)
+        private readonly Dictionary<RoomExit, RoomPick> exitTargets = new Dictionary<RoomExit, RoomPick>();
+        private int nonCombatRooms;
         private bool transitioning;
 
         private void Awake()
@@ -149,12 +162,13 @@ namespace BrokenDice.Rooms
 
         // ---------------------------------------------------------------- Oda olayları
 
-        /// <summary>Oda temizlenince: +1 zar (maksimumdaysa biraz Kırıntı).</summary>
+        /// <summary>Oda temizlenince: +1 zar (maksimumdaysa biraz Kırıntı). Savaşsız odalar zar vermez.</summary>
         public void OnRoomCleared(Room room)
         {
             PlayerRoot player = PlayerRoot.Instance;
             RoomAssets assets = RoomAssets.Instance;
             if (player == null) return;
+            if (room != null && !RoomKindUtility.IsCombat(room.Kind)) return;
 
             RunStats.RoomCleared();
 
@@ -193,9 +207,17 @@ namespace BrokenDice.Rooms
             }
 
             List<RoomReward> rewards = ChooseRewards(Mathf.Min(2, exits.Length));
+            exitTargets.Clear();
+            bool nonCombatChosen = false;
             for (int i = 0; i < exits.Length; i++)
             {
-                if (i < rewards.Count) exits[i].Open(ExitKind.Normal, rewards[i], OnExitPassed);
+                if (i >= rewards.Count || exits[i] == null) continue;
+                // Kapının ardındaki oda şimdi seçilir: savaşsız odaya giden kapıda ödül yoksa işaret gri yanar
+                RoomPick target = nonCombatChosen ? PickNormalRoom() : PickNextRoom();
+                if (target.room != null && !RoomKindUtility.IsCombat(target.room.Kind)) nonCombatChosen = true;
+                RoomReward reward = target.room != null && !RoomKindUtility.GivesReward(target.room.Kind) ? RoomReward.None : rewards[i];
+                exitTargets[exits[i]] = target;
+                exits[i].Open(ExitKind.Normal, reward, OnExitPassed);
             }
         }
 
@@ -210,14 +232,21 @@ namespace BrokenDice.Rooms
             }
 
             bool toFinal = exit.Kind == ExitKind.Elite || exit.Kind == ExitKind.Boss;
-            Room next = toFinal && finalRoom != null ? finalRoom : PickNormalRoom();
+            RoomPick next;
+            if (toFinal && finalRoom != null) next = new RoomPick(finalRoom);
+            else if (!exitTargets.TryGetValue(exit, out next) || next.room == null) next = PickNormalRoom();
+            if (next.room != null && !RoomKindUtility.IsCombat(next.room.Kind)) nonCombatRooms++;
+            exitTargets.Clear();
             StartCoroutine(LoadRoom(next, exit.Reward, true));
         }
 
         // ---------------------------------------------------------------- Geçiş
 
-        private IEnumerator LoadRoom(Room prefab, RoomReward reward, bool fade)
+        private IEnumerator LoadRoom(Room prefab, RoomReward reward, bool fade) => LoadRoom(new RoomPick(prefab), reward, fade);
+
+        private IEnumerator LoadRoom(RoomPick pick, RoomReward reward, bool fade)
         {
+            Room prefab = pick.room;
             if (prefab == null)
             {
                 Debug.LogError("[Broken Dice] DungeonRun: Oda prefabı yok. Diyar dosyasındaki oda listelerini kontrol et.", this);
@@ -248,6 +277,8 @@ namespace BrokenDice.Rooms
             }
 
             CurrentRoom = Instantiate(prefab, Vector3.zero, Quaternion.identity);
+            // Aynalı varyant: NavMesh pişmeden (Start'tan önce) bütün parçalar X ekseninde yansıtılır
+            if (pick.mirrored) MirrorX(CurrentRoom.transform);
             usedRooms.Add(prefab);
             RoomNumber++;
             yield return null; // Yeni odanın NavMesh'i pişsin
@@ -392,8 +423,82 @@ namespace BrokenDice.Rooms
 
         // ---------------------------------------------------------------- Seçimler
 
-        /// <summary>Normal oda seçer: önce bu koşuda hiç gelmemiş odalar, hepsi geldiyse arka arkaya aynısı gelmesin.</summary>
-        private Room PickNormalRoom()
+        /// <summary>
+        /// Sıradaki ara odayı seçer: düşük ihtimalle savaşsız oda (boş, NPC, tuzak, ödül), değilse savaş odası.
+        /// Oranlar WorldCatalog'dan; boss bölümünde, ilk odalarda ve son odadan hemen önce savaşsız oda gelmez.
+        /// </summary>
+        private RoomPick PickNextRoom()
+        {
+            WorldCatalog c = WorldCatalog.Instance;
+            RealmDefinition realm = Dungeon.realm;
+            int nextNumber = RoomNumber + 1;
+            bool allowed = c != null && realm != null && !Dungeon.isBossDungeon
+                           && nextNumber > c.nonCombatMinRoomIndex
+                           && nextNumber < TotalRooms
+                           && nonCombatRooms < c.maxNonCombatRoomsPerDungeon;
+            if (allowed)
+            {
+                float roll = Random.value;
+                RoomKind[] kinds = { RoomKind.Empty, RoomKind.Trap, RoomKind.Treasure, RoomKind.Npc };
+                float[] chances = { c.emptyRoomChance, c.trapRoomChance, c.treasureRoomChance, c.npcRoomChance };
+                for (int i = 0; i < kinds.Length; i++)
+                {
+                    if (roll < chances[i])
+                    {
+                        Room r = PickFromPool(realm.PoolFor(kinds[i]));
+                        if (r != null) return new RoomPick(r);
+                        break;
+                    }
+                    roll -= chances[i];
+                }
+            }
+            return PickNormalRoom();
+        }
+
+        /// <summary>Havuzdan bu koşuda gelmemiş bir oda (hepsi geldiyse herhangi biri). Boşsa null.</summary>
+        private Room PickFromPool(Room[] pool)
+        {
+            if (pool == null || pool.Length == 0) return null;
+            List<Room> fresh = new List<Room>();
+            List<Room> any = new List<Room>();
+            foreach (Room r in pool)
+            {
+                if (r == null) continue;
+                any.Add(r);
+                if (!usedRooms.Contains(r)) fresh.Add(r);
+            }
+            List<Room> list = fresh.Count > 0 ? fresh : any;
+            return list.Count > 0 ? list[Random.Range(0, list.Count)] : null;
+        }
+
+        /// <summary>
+        /// Savaş odası seçer: önce bu koşuda gelmemiş elle yapılmış odalar (aynalı varyantlarıyla),
+        /// sonra üretilmiş havuzdan hiç gelmemişler; hepsi geldiyse arka arkaya aynısı gelmesin.
+        /// </summary>
+        private RoomPick PickNormalRoom()
+        {
+            RealmDefinition realm = Dungeon.realm;
+            if (realm.handmadeRooms != null && realm.handmadeRooms.Length > 0)
+            {
+                List<(Room, bool)> handmade = new List<(Room, bool)>();
+                foreach (Room r in realm.handmadeRooms)
+                {
+                    if (r == null) continue;
+                    if (!usedHandmade.Contains((r, false))) handmade.Add((r, false));
+                    if (realm.mirrorHandmadeRooms && !usedHandmade.Contains((r, true))) handmade.Add((r, true));
+                }
+                if (handmade.Count > 0)
+                {
+                    (Room room, bool mirrored) chosen = handmade[Random.Range(0, handmade.Count)];
+                    usedHandmade.Add(chosen);
+                    return new RoomPick(chosen.room, chosen.mirrored);
+                }
+            }
+            return new RoomPick(PickGeneratedRoom());
+        }
+
+        /// <summary>Üretilmiş havuzdan oda: önce bu koşuda hiç gelmemiş odalar, hepsi geldiyse arka arkaya aynısı gelmesin.</summary>
+        private Room PickGeneratedRoom()
         {
             Room[] pool = Dungeon.realm.normalRooms;
             if (pool == null || pool.Length == 0) return finalRoom;
@@ -407,6 +512,22 @@ namespace BrokenDice.Rooms
             foreach (Room r in pool) if (r != null && r != last) candidates.Add(r);
             if (candidates.Count == 0) candidates.AddRange(pool);
             return candidates[Random.Range(0, candidates.Count)];
+        }
+
+        /// <summary>
+        /// Odayı X ekseninde aynalar (elle odaların ikinci varyantı). Negatif ölçek yerine her parçanın yerel konumu ve
+        /// dönüşü yansıtılır: çarpıştırıcılar negatif ölçek uyarısı vermez, NavMesh doğru pişer.
+        /// </summary>
+        private static void MirrorX(Transform root)
+        {
+            foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (t == root) continue;
+                Vector3 p = t.localPosition;
+                t.localPosition = new Vector3(-p.x, p.y, p.z);
+                Quaternion q = t.localRotation;
+                t.localRotation = new Quaternion(q.x, -q.y, -q.z, q.w);
+            }
         }
 
         /// <summary>Kapılar için birbirinden farklı ödüller seçer. Zar maksimumdaysa Zar işareti çıkmaz.</summary>
