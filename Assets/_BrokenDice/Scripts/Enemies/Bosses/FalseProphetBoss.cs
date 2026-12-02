@@ -16,8 +16,8 @@ namespace BrokenDice.Enemies
     ///   Faz 1'in canı bitince ölmez: dokunulmaz olur, kısa geçiş oynar ve can barı yeniden dolar.
     ///   Faz 2: saldırılar hızlanır; yeni saldırı: oyuncuya kilitlenen zincir hâlinde zar yağmuru.
     ///   Faz 2'de can retreatAt oranına inince savaş biter: Peygamber ölmeden geri çekilir ("Sen henüz bir kuklasın").
-    /// Geri çekilince nesne ölüm yolu tetiklenmeden kaldırılır; oda temizlenmiş sayılır ve bölüm biter
-    /// (ileride 1-9 kaçış sekansı Retreated olayından başlayacak).
+    /// Geri çekilince nesne ölüm yolu tetiklenmeden kaldırılır; oda temizlenmiş sayılır. DungeonRun Retreated olayını
+    /// dinler ve arena temizlenince 1-9 kaçış sekansını (EscapeSequence) başlatır; bölüm sekansın sonunda biter.
     /// Boss sendelemez (EnemyDefinition.staggerResistance = 1).
     /// </summary>
     [RequireComponent(typeof(EnemyController))]

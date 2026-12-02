@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using BrokenDice.CameraSystem;
+using BrokenDice.Combat;
 using BrokenDice.Core;
 using BrokenDice.Dungeons;
 using BrokenDice.Enemies;
@@ -26,6 +27,7 @@ namespace BrokenDice.Rooms
         [SerializeField, Tooltip("Sığınak sahnesinin adı. Build Settings'te yoksa zindan sıradaki zindanla baştan başlar.")] private string sanctuarySceneName = "Sanctuary";
         [SerializeField, Tooltip("Oyuncu bu yüksekliğin altına düşerse odanın giriş noktasına ışınlanır.")] private float fallResetY = -5f;
         [SerializeField, Tooltip("1-1 hikâye zarı kazanıldığında YENİ ZAR yazısının çıkmasından önceki bekleme (sn).")] private float newDieBannerDelay = 0.5f;
+        [SerializeField, Tooltip("Sahte Peygamber geri çekilince kaçış sekansı oynasın mı? (Kapalıysa bölüm doğrudan biter.)")] private bool escapeAfterProphet = true;
 
         public static DungeonRun Current { get; private set; }
 
@@ -57,10 +59,88 @@ namespace BrokenDice.Rooms
         private int rescueRoomNumber = -1;
         private bool rescueTalked;
         private bool transitioning;
+        private bool escapePending;     // Peygamber geri çekildi: arena temizlenince kaçış sekansı başlar
 
         private void Awake()
         {
             Current = this;
+        }
+
+        private void OnEnable()
+        {
+            FalseProphetBoss.Retreated += OnProphetRetreated;
+        }
+
+        private void OnDisable()
+        {
+            FalseProphetBoss.Retreated -= OnProphetRetreated;
+        }
+
+        private void OnProphetRetreated(FalseProphetBoss boss)
+        {
+            if (escapeAfterProphet && CurrentRoom != null && CurrentRoom.Kind == RoomKind.Boss) escapePending = true;
+        }
+
+        /// <summary>
+        /// 1-9: Peygamber geri çekildi. Zar Ustası belirir, bir duvarı zarla patlatır, kaçış sekansı oynar;
+        /// sekansın sonunda (Zar Ustası 3. zarı fırlatınca) bölüm biter ve hikâye zarı verilir.
+        /// </summary>
+        private IEnumerator EscapeFlow()
+        {
+            PlayerRoot player = PlayerRoot.Instance;
+            if (player == null) yield break;
+            transitioning = true;
+            player.Input.Locked = true;
+            yield return new WaitForSeconds(1f);
+
+            // Zar Ustası (gri kutu) oyuncunun yanında belirir
+            Vector3 forward = IsometricCameraRig.Main != null ? Vector3.ProjectOnPlane(IsometricCameraRig.Main.transform.forward, Vector3.up).normalized : Vector3.forward;
+            Vector3 side = Vector3.Cross(Vector3.up, forward);
+            Vector3 masterPos = player.transform.position + side * 2.5f;
+            GameObject master = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            master.name = "ZarUstasi_Kurtarici";
+            Destroy(master.GetComponent<Collider>());
+            master.transform.position = masterPos + Vector3.up * 1.2f;
+            master.transform.localScale = new Vector3(0.9f, 1.2f, 0.9f);
+            Material mat = new Material(master.GetComponent<Renderer>().sharedMaterial) { color = new Color(0.78f, 0.75f, 0.68f) };
+            master.GetComponent<Renderer>().sharedMaterial = mat;
+            RingPulse.Spawn(masterPos, 1.6f, new Color(0.85f, 0.82f, 0.72f, 0.9f), 0.4f, 0.2f);
+            DamageNumbers.Show(masterPos + Vector3.up * 3f, "BURADAN! DUVARI AÇIYORUM!", UITextKey.EliteLabel, 1.3f, 30f);
+            yield return new WaitForSeconds(1.1f);
+
+            // Zarı duvara fırlatır: patlama
+            Vector3 wall = player.transform.position + forward * 8f;
+            GameObject die = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Destroy(die.GetComponent<Collider>());
+            die.transform.localScale = Vector3.one * 0.4f;
+            Vector3 start = masterPos + Vector3.up * 1.5f;
+            float t = 0f;
+            while (t < 0.5f)
+            {
+                die.transform.position = Vector3.Lerp(start, wall + Vector3.up * 1.2f, t / 0.5f);
+                die.transform.Rotate(Vector3.one, 900f * Time.deltaTime);
+                t += Time.deltaTime;
+                yield return null;
+            }
+            Destroy(die);
+            RingPulse.Spawn(wall, 4f, CombatUtility.ExplosionColor, 0.6f, 0.35f);
+            RingPulse.Spawn(wall, 2.2f, new Color(0.55f, 0.55f, 0.58f, 0.85f), 0.5f, 0.4f);
+            if (IsometricCameraRig.Main != null) IsometricCameraRig.Main.Shake(0.7f, 0.45f);
+            if (BrokenDice.VFX.ScreenFlashOverlay.Instance != null) BrokenDice.VFX.ScreenFlashOverlay.Instance.Flash(new Color(1f, 0.8f, 0.5f), 0.4f, 0.2f, 1f);
+            BrokenDice.Core.Haptics.Play(0.8f, 0.9f, 0.35f);
+            DamageNumbers.Show(wall + Vector3.up * 2.5f, "YOL AÇILDI", UITextKey.Title, 1f, 30f);
+            yield return new WaitForSeconds(1f);
+            Destroy(master);
+            Destroy(mat, 0.1f);
+
+            player.Input.Locked = false;
+            bool done = false;
+            EscapeSequence.Play(player, () => done = true);
+            while (!done && EscapeSequence.IsRunning) yield return null;
+            if (!done) yield break; // oyuncu öldü: ölüm ekranı devralır
+
+            transitioning = false;
+            StartCoroutine(FinishDungeon());
         }
 
         private void OnDestroy()
@@ -227,6 +307,14 @@ namespace BrokenDice.Rooms
             RoomAssets assets = RoomAssets.Instance;
             if (player == null) return;
             if (room != null && !RoomKindUtility.IsCombat(room.Kind)) return;
+
+            // 1-9: Peygamber geri çekildiyse arena ödülü yerine kaçış sekansı başlar (bölüm sekansın sonunda biter)
+            if (escapePending && room != null && room.Kind == RoomKind.Boss)
+            {
+                escapePending = false;
+                StartCoroutine(EscapeFlow());
+                return;
+            }
 
             RunStats.RoomCleared();
 
