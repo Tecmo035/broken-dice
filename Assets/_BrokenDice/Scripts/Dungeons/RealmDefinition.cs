@@ -53,6 +53,10 @@ namespace BrokenDice.Dungeons
         [Tooltip("Bu diyarda bulunacak NPC'ler: bölümün rastgele bir ara odası, NPC ile konuşulana kadar kapısı açılmayan güvenli oda olur.")]
         public BrokenDice.Rooms.NpcRescue[] npcRescues;
 
+        [Header("Boss ödülü")]
+        [Tooltip("Boss bölümü bitince bu diyarın parçası verilir mi? (Mahzen: hayır, Sahte Peygamber ölmeden geri çekilir.)")]
+        public bool bossGivesShard = true;
+
         [Header("Kalıcı güç")]
         [Tooltip("Bu temanın bossu yenilince kazanılan kalıcı güç (stat şartsız, her bölüme takılı başlar).")]
         public BrokenDice.Boons.BoonDefinition facePower;

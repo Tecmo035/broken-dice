@@ -97,21 +97,10 @@ namespace BrokenDice.EditorTools
                 Wave(0.5f, 1, E(guard, 3), E(prisoner, 1)),
                 Wave(0.5f, 1, E(corpse, 2), E(prisoner, 2)),
                 Wave(0.7f, 0, E(guard, 3), E(prisoner, 2)));
-            // GEÇİCİ: Sahte Peygamber gelene kadar boss arenasında zor bir elit karşılaşma var (3 dalga, Mahzen düşmanları).
-            // Elit oranları düşük tutuldu: oyuncu tek D4 zarla başlıyor. Arena temizlenince zindan normal biter.
-            EncounterDefinition.Wave[] tempBossWaves =
-            {
-                Wave(0.4f, 1, E(guard, 3), E(shielded, 2), E(prisoner, 1)),
-                Wave(0.25f, 1, E(rat, 5), E(corpse, 3), E(prisoner, 2)),
-                Wave(0.5f, 0, E(shielded, 2), E(guard, 3), E(prisoner, 2), E(corpse, 2)),
-            };
-            EncounterDefinition encBoss = Encounter("Encounter_Mahzen_Boss", pool, tempBossWaves);
-            // GEÇİCİ: Sahte Peygamber gelene kadar — dosyada eski boss dalgası (boş ya da boss girdili) kaldıysa yenilenir
-            if (HasMissingOrBossEntry(encBoss))
-            {
-                encBoss.waves = tempBossWaves;
-                EditorUtility.SetDirty(encBoss);
-            }
+            // 1-9 boss arenası: Sahte Peygamber (tek dalga, yardımcı düşman yok)
+            GameObject prophet = EnemyBuilder.BuildFalseProphet(core.accent);
+            EncounterDefinition encBoss = Encounter("Encounter_Mahzen_Boss", pool, Wave(0f, 0, E(prophet, 1)));
+            EnsureProphetEncounter(encBoss, prophet);
 
             // 1-8 mini boss: Zar Ustası (yardımcı düşman yok, tek dalga)
             GameObject diceMaster = EnemyBuilder.BuildDiceMaster(core.accent);
@@ -859,23 +848,6 @@ namespace BrokenDice.EditorTools
             e.maxAffixesPerElite = 2;
             AssetDatabase.CreateAsset(e, path);
             return e;
-        }
-
-        /// <summary>Karşılaşmada boş (silinmiş prefab) ya da boss düşmanı girdisi var mı? Dalga yoksa da true.</summary>
-        private static bool HasMissingOrBossEntry(EncounterDefinition e)
-        {
-            if (e.waves == null || e.waves.Length == 0) return true;
-            foreach (EncounterDefinition.Wave w in e.waves)
-            {
-                if (w.entries == null) continue;
-                foreach (EncounterDefinition.WaveEntry entry in w.entries)
-                {
-                    if (entry.enemyPrefab == null) return true;
-                    EnemyController c = entry.enemyPrefab.GetComponent<EnemyController>();
-                    if (c != null && c.Definition != null && c.Definition.isBoss) return true;
-                }
-            }
-            return false;
         }
 
         private static EncounterDefinition.Wave Wave(float eliteChance, int nextAt, params EncounterDefinition.WaveEntry[] entries)

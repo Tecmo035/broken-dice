@@ -25,6 +25,7 @@ namespace BrokenDice.Player
         [SerializeField, Tooltip("SERİ kombinasyonu başına dolma.")] private float fillPerStraight = 0.07f;
         [SerializeField, Tooltip("ÜÇLÜ kombinasyonu başına dolma.")] private float fillPerTriple = 0.12f;
         [SerializeField, Tooltip("Oyuncu hasar aldığında dolma.")] private float fillPerHurt = 0.06f;
+        [SerializeField, Tooltip("Tek vuruşun en çok dolduracağı miktar (dev vuruşlar barı bir anda doldurmasın).")] private float maxFillPerHit = 0.2f;
 
         [Header("Etki")]
         [SerializeField, Tooltip("Öfkenin süresi (sn).")] private float duration = 6f;
@@ -135,7 +136,7 @@ namespace BrokenDice.Player
             // Sadece oyuncunun (ya da zarlarının) verdiği hasar sayılır
             bool fromPlayer = info.Source == gameObject || info.Source.GetComponent<ThrownDie>() != null;
             if (!fromPlayer) return;
-            AddFill(info.Amount * fillPerDamage + (info.IsCritical ? fillPerCritical : 0f));
+            AddFill(Mathf.Min(maxFillPerHit, info.Amount * fillPerDamage) + (info.IsCritical ? fillPerCritical : 0f));
         }
 
         private void OnCombo(DiceComboType combo)

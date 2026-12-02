@@ -35,6 +35,7 @@ namespace BrokenDice.Core
             public List<int> placedShards = new List<int>();
             /// <summary>Demo sonu ekranı gösterildi mi?</summary>
             public bool demoEndSeen;
+            public bool prophetDieGranted;
             /// <summary>Zindanda bulunup Sığınak'a katılan NPC'ler.</summary>
             public List<string> foundNpcs = new List<string>();
             public List<string> facePowers = new List<string>();
@@ -81,6 +82,7 @@ namespace BrokenDice.Core
                     shards = new List<int>(GameProgress.Shards),
                     placedShards = new List<int>(GameProgress.PlacedShards),
                     demoEndSeen = GameProgress.DemoEndSeen,
+                    prophetDieGranted = GameProgress.ProphetDieGranted,
                     foundNpcs = new List<string>(GameProgress.FoundNpcs),
                     strength = PlayerStats.Strength,
                     agility = PlayerStats.Agility,
@@ -137,7 +139,7 @@ namespace BrokenDice.Core
             // Göç (sürüm 1): eski kayıtta animasyon listesi yok; zaten alınmış parçalar yerinde sayılır, animasyon tekrar oynamaz
             List<int> placed = d.version < 2 ? new List<int>(d.shards ?? new List<int>()) : d.placedShards;
             GameProgress.Load(d.highestUnlocked, d.shards, ResolveFacePowers(d.facePowers), ResolveFacePowers(d.chosenFacePowers), d.firstDungeonDieGranted,
-                placed, d.demoEndSeen, MigrateFoundNpcs(d));
+                placed, d.demoEndSeen, MigrateFoundNpcs(d), d.prophetDieGranted);
 
             SanctuaryCatalog catalog = SanctuaryCatalog.Instance;
             List<RelicDefinition> owned = new List<RelicDefinition>();
@@ -175,6 +177,8 @@ namespace BrokenDice.Core
             List<string> found = d.foundNpcs != null ? new List<string>(d.foundNpcs) : new List<string>();
             if (d.highestUnlocked > 3 && !found.Contains("Trainer")) found.Add("Trainer");
             if (d.highestUnlocked > 5 && !found.Contains("Merchant")) found.Add("Merchant");
+            // Zar Ustası 1-9 bitince gelir (1-9'u geçmiş eski kayıtta zaten gelmiş sayılır)
+            if (d.highestUnlocked > GameProgress.ProphetDungeonNumber && !found.Contains(GameProgress.ProphetUnlockNpc)) found.Add(GameProgress.ProphetUnlockNpc);
             return found;
         }
 

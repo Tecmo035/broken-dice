@@ -38,6 +38,12 @@ namespace BrokenDice.UI
             instance.Bind(bossHealth, title, subtitle, phaseThresholds);
         }
 
+        /// <summary>Giriş kartını tekrar oynatmadan faz çizgilerini değiştirir (ör. boss 2. faza geçince).</summary>
+        public static void SetPhaseThresholds(float[] phaseThresholds)
+        {
+            if (instance != null) instance.BuildPhaseMarks(phaseThresholds);
+        }
+
         /// <summary>Boss ölünce bar kısa süre sonra kaybolur.</summary>
         public static void HideSoon(float delay = 1.5f)
         {

@@ -52,6 +52,24 @@ namespace BrokenDice.DevTools
             view.AddButton("Bütün düşmanları öldür (ödülsüz)", KillAll);
             view.AddOption("Yapay zekâyı dondur", () => EnemyController.DevAIFrozen ? "AÇIK" : "KAPALI",
                 _ => EnemyController.DevAIFrozen = !EnemyController.DevAIFrozen);
+
+            // Sahte Peygamber (1-9 bossu): yukarıdan "Sahte Peygamber" türüyle doğurulur
+            view.AddHeader("SAHTE PEYGAMBER");
+            view.AddButton("Peygamber: hemen 2. faza geç", () => { foreach (FalseProphetBoss p in ActiveProphets()) p.DevSkipToPhaseTwo(); });
+            view.AddButton("Peygamber: hemen geri çekil (bölüm biter)", () => { foreach (FalseProphetBoss p in ActiveProphets()) p.DevRetreat(); });
+        }
+
+        private static List<FalseProphetBoss> ActiveProphets()
+        {
+            List<FalseProphetBoss> list = new List<FalseProphetBoss>();
+            foreach (EnemyController e in EnemyController.Active)
+            {
+                if (e == null) continue;
+                FalseProphetBoss p = e.GetComponent<FalseProphetBoss>();
+                if (p != null) list.Add(p);
+            }
+            if (list.Count == 0) Debug.Log("[Broken Dice] Sahnede Sahte Peygamber yok (Tür: Sahte Peygamber ile doğur).");
+            return list;
         }
 
         private void Spawn(EnemyController prefab)

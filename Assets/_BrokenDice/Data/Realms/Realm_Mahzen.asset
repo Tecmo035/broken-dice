@@ -61,6 +61,7 @@ MonoBehaviour:
     dialogue: {fileID: 11400000, guid: 5aedd78b3421b214e9e394947f8ba1bd, type: 2}
     bodyMaterial: {fileID: 2100000, guid: 454c9f2048eeaf946be84171f1716a25, type: 2}
     visualPrefab: {fileID: 0}
+  bossGivesShard: 0
   facePower: {fileID: 0}
   dungeons:
   - {fileID: 11400000, guid: a0f8d011ee5503a46b0b026aa15071a9, type: 2}

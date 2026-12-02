@@ -406,18 +406,19 @@ namespace BrokenDice.Rooms
                 DamageNumbers.Show(textPos + Vector3.down * 0.6f, $"+{Dungeon.completionCurrency} KIRINTI", UITextKey.Currency, 1.2f, 30f);
 
                 int realmIndex = Dungeon.realm != null ? Dungeon.realm.realmIndex : 0;
-                grantedFirstDie = GameProgress.CompleteDungeon(Dungeon.number, Dungeon.isBossDungeon, realmIndex, devRun);
+                bool givesShard = Dungeon.isBossDungeon && (Dungeon.realm == null || Dungeon.realm.bossGivesShard);
+                grantedFirstDie = GameProgress.CompleteDungeon(Dungeon.number, givesShard, realmIndex, devRun);
             }
 
             if (grantedFirstDie)
             {
-                // Kalıcı 1-1 hikâye zarı gerçekten verildiyse ekranda "YENİ ZAR" vurgusunu göster
+                // Kalıcı hikâye zarı (1-1 ya da 1-9) gerçekten verildiyse ekranda "YENİ ZAR" vurgusunu göster
                 yield return new WaitForSeconds(newDieBannerDelay);
                 float bannerDuration = NewDieBanner.Show();
                 yield return new WaitForSeconds(bannerDuration);
             }
 
-            if (Dungeon.isBossDungeon && !devRun)
+            if (Dungeon.isBossDungeon && !devRun && (Dungeon.realm == null || Dungeon.realm.bossGivesShard))
             {
                 yield return new WaitForSeconds(0.8f);
                 string realmName = Dungeon.realm != null ? Dungeon.realm.displayName.ToUpperInvariant() : "";

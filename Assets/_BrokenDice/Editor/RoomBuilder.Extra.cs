@@ -22,6 +22,42 @@ namespace BrokenDice.EditorTools
         /// <summary>Doğma noktalarının girişe en az uzaklığı (kare).</summary>
         private const float MinSpawnDistance = 8f;
 
+        // ------------------------------------------------------------------ Sahte Peygamber (1-9)
+
+        /// <summary>
+        /// Sahte Peygamber prefabını kurar, Mahzen boss arenasının karşılaşmasını ona bağlar (eski elit dalgalar kalkar)
+        /// ve Mahzen'in boss bölümünü parça vermez yapar. Odalara ve sahnelere dokunmaz.
+        /// </summary>
+        [MenuItem("Broken Dice/Geliştirici/Sahte Peygamber'i Kur", priority = 5)]
+        public static void BuildFalseProphetMenu()
+        {
+            Material eye = DevArenaBuilder.GetOrCreateMaterial("GB_Vurgu", new Color(0.95f, 0.76f, 0.31f));
+            GameObject prophet = EnemyBuilder.BuildFalseProphet(eye);
+            EncounterDefinition enc = AssetDatabase.LoadAssetAtPath<EncounterDefinition>(EncounterDir + "/Encounter_Mahzen_Boss.asset");
+            if (enc != null) EnsureProphetEncounter(enc, prophet);
+            else Debug.LogWarning("[Broken Dice] Encounter_Mahzen_Boss bulunamadı; önce Test Zindanı Oluştur'u çalıştır.");
+
+            RealmDefinition realm = AssetDatabase.LoadAssetAtPath<RealmDefinition>(RealmDir + "/Realm_Mahzen.asset");
+            if (realm != null && realm.bossGivesShard)
+            {
+                realm.bossGivesShard = false;
+                EditorUtility.SetDirty(realm);
+            }
+            AssetDatabase.SaveAssets();
+            Debug.Log("[Broken Dice] Sahte Peygamber kuruldu: Boss_SahtePeygamber, Encounter_Mahzen_Boss güncellendi, Mahzen bossu parça vermiyor.");
+        }
+
+        /// <summary>Boss arenası karşılaşması tek dalga, tek Sahte Peygamber olur (başka girdi varsa değiştirilir).</summary>
+        private static void EnsureProphetEncounter(EncounterDefinition enc, GameObject prophet)
+        {
+            bool ok = enc.waves != null && enc.waves.Length == 1 && enc.waves[0].entries != null && enc.waves[0].entries.Length == 1
+                      && enc.waves[0].entries[0].enemyPrefab == prophet && enc.waves[0].entries[0].count == 1;
+            if (ok) return;
+            enc.waves = new[] { Wave(0f, 0, E(prophet, 1)) };
+            enc.waves[0].delayBefore = 0.2f;
+            EditorUtility.SetDirty(enc);
+        }
+
         // ------------------------------------------------------------------ Savaşsız odalar
 
         [MenuItem("Broken Dice/Geliştirici/Savaşsız Odaları Oluştur", priority = 4)]

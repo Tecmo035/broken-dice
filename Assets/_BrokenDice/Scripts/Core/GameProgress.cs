@@ -18,11 +18,26 @@ namespace BrokenDice.Core
         /// <summary>1-1 hikâye zarının Loadout kaynak etiketi.</summary>
         public const string FirstStoryDieSource = "1-1 hikâye zarı";
 
+        /// <summary>İkinci hikâye zarını veren zindan numarası (1-9, Sahte Peygamber).</summary>
+        public const int ProphetDungeonNumber = 9;
+
+        /// <summary>1-9 ilk kez bitirildiğinde verilen 3. kalıcı hikâye zarının yüz sayısı (d4).</summary>
+        public const int ProphetDieFaces = 4;
+
+        /// <summary>1-9 hikâye zarının Loadout kaynak etiketi.</summary>
+        public const string ProphetDieSource = "1-9 hikâye zarı";
+
+        /// <summary>1-9 bitince Sığınak'a gelen NPC (1-8'de kaçan Zar Ustası).</summary>
+        public const string ProphetUnlockNpc = "DiceMaster";
+
         /// <summary>Açık olan en yüksek zindan numarası (1'den başlar).</summary>
         public static int HighestUnlockedDungeon { get; private set; } = 1;
 
         /// <summary>1-1 ilk kez bitirildiğinde verilen kalıcı hikâye zarı daha önce verildi mi? (SaveSystem ile saklanır.)</summary>
         public static bool FirstDungeonDieGranted { get; private set; }
+
+        /// <summary>1-9 (Sahte Peygamber) ilk kez bitirildiğinde verilen 3. kalıcı hikâye zarı daha önce verildi mi?</summary>
+        public static bool ProphetDieGranted { get; private set; }
 
         /// <summary>Parçası alınmış diyarlar (diyar numarası).</summary>
         public static readonly HashSet<int> Shards = new HashSet<int>();
@@ -36,8 +51,8 @@ namespace BrokenDice.Core
         /// </summary>
         public static readonly HashSet<string> FoundNpcs = new HashSet<string>();
 
-        /// <summary>Bulunana kadar Sığınak'ta görünmeyen NPC'ler. (Zar Ustası şimdilik baştan açık.)</summary>
-        public static readonly string[] LockedNpcs = { "Trainer", "Merchant" };
+        /// <summary>Bulunana kadar Sığınak'ta görünmeyen NPC'ler (Eğitmen 1-3, Tüccar 1-5, Zar Ustası 1-9 sonrası).</summary>
+        public static readonly string[] LockedNpcs = { "Trainer", "Merchant", "DiceMaster" };
 
         /// <summary>NPC Sığınak'ta görünür mü? Kilitli listede değilse her zaman açık.</summary>
         public static bool IsNpcAvailable(string npcId) => System.Array.IndexOf(LockedNpcs, npcId) < 0 || FoundNpcs.Contains(npcId);
@@ -173,20 +188,40 @@ namespace BrokenDice.Core
         }
 
         /// <summary>
-        /// Zindan bitince çağrılır: sıradaki açılır, boss zindanıysa parça eklenir,
-        /// 1-1 ilk kez normal koşuda bitirildiyse 2. kalıcı zar verilir.
-        /// Geliştirici koşusunda ilerleme ve hikâye zarı yazılmaz.
+        /// Zindan bitince çağrılır: sıradaki açılır, isBoss (parça veren boss) ise parça eklenir,
+        /// 1-1 ilk kez normal koşuda bitirildiyse 2. kalıcı zar, 1-9 ilk kez bitirildiyse 3. kalıcı zar verilir
+        /// ve Zar Ustası Sığınak'a gelir. Geliştirici koşusunda ilerleme ve hikâye zarı yazılmaz.
         /// </summary>
-        /// <returns>Bu bitirişte 1-1 hikâye zarı gerçekten verildiyse true.</returns>
+        /// <param name="isBoss">Parça veren boss bölümü mü? (Mahzen'in bossu ölmediği için parça vermez.)</param>
+        /// <returns>Bu bitirişte bir hikâye zarı gerçekten verildiyse true.</returns>
         public static bool CompleteDungeon(int dungeonNumber, bool isBoss, int realmIndex, bool isDevRun = false)
         {
             if (isDevRun) return false;
             if (dungeonNumber + 1 > HighestUnlockedDungeon) HighestUnlockedDungeon = dungeonNumber + 1;
             if (isBoss) Shards.Add(realmIndex);
 
-            bool grantedFirstDie = GrantFirstDungeonDieCore(dungeonNumber, isDevRun, out _);
+            bool grantedDie = GrantFirstDungeonDieCore(dungeonNumber, isDevRun, out _);
+            grantedDie |= GrantProphetDieCore(dungeonNumber, isDevRun);
+            if (dungeonNumber == ProphetDungeonNumber) FoundNpcs.Add(ProphetUnlockNpc);
             Changed?.Invoke();
-            return grantedFirstDie;
+            return grantedDie;
+        }
+
+        /// <summary>1-9 hikâye zarı verilmeli mi? (Saf karar; EditMode testlerinden çağrılabilir.)</summary>
+        public static bool ShouldGrantProphetDie(int dungeonNumber, bool alreadyGranted, bool isDevRun, int currentDiceCount)
+        {
+            if (isDevRun || alreadyGranted || dungeonNumber != ProphetDungeonNumber) return false;
+            return currentDiceCount < Loadout.AbsoluteMaxDice;
+        }
+
+        private static bool GrantProphetDieCore(int dungeonNumber, bool isDevRun)
+        {
+            if (isDevRun || ProphetDieGranted || dungeonNumber != ProphetDungeonNumber) return false;
+            bool granted = ShouldGrantProphetDie(dungeonNumber, ProphetDieGranted, isDevRun, Loadout.MaxDice)
+                           && Loadout.GrantPermanentDie(ProphetDieFaces, ProphetDieSource);
+            // Zar tavanı doluysa da hak tüketilir (1-1 ile aynı kural)
+            ProphetDieGranted = true;
+            return granted;
         }
 
         private static bool GrantFirstDungeonDieCore(int dungeonNumber, bool isDevRun, out bool flagChanged)
@@ -207,8 +242,10 @@ namespace BrokenDice.Core
         /// <summary>Kayıttan yükleme.</summary>
         public static void Load(int highestUnlocked, IEnumerable<int> shards, IEnumerable<BrokenDice.Boons.BoonDefinition> facePowers,
             IEnumerable<BrokenDice.Boons.BoonDefinition> chosen = null, bool firstDungeonDieGranted = false,
-            IEnumerable<int> placedShards = null, bool demoEndSeen = false, IEnumerable<string> foundNpcs = null)
+            IEnumerable<int> placedShards = null, bool demoEndSeen = false, IEnumerable<string> foundNpcs = null,
+            bool prophetDieGranted = false)
         {
+            ProphetDieGranted = prophetDieGranted;
             FoundNpcs.Clear();
             if (foundNpcs != null) foreach (string n in foundNpcs) if (!string.IsNullOrEmpty(n)) FoundNpcs.Add(n);
             PlacedShards.Clear();

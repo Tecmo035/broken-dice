@@ -409,6 +409,56 @@ namespace BrokenDice.EditorTools
             return prefab;
         }
 
+        /// <summary>
+        /// 1-9 bossu Sahte Peygamber (veri sadece yoksa; prefab her seferinde yenilenir).
+        /// Gri kutu: uzun, kırmızı cübbeli figür; altın yaka, omuzlar ve taç. Altın zar mermisi.
+        /// </summary>
+        public static GameObject BuildFalseProphet(Material eyeMaterial)
+        {
+            EnsureFolder(EnemyPrefabDir);
+            EnsureFolder(FxDir);
+
+            Material goldMat = DevArenaBuilder.GetOrCreateMaterial("GB_Peygamber_Altin", new Color(0.95f, 0.72f, 0.2f), new Color(0.95f, 0.7f, 0.2f) * 0.5f);
+            Material robeMat = DevArenaBuilder.GetOrCreateMaterial("GB_Peygamber_Cubbe", new Color(0.55f, 0.08f, 0.08f));
+            EnemyProjectile goldDie = BuildProjectile("Projectile_AltinZar", goldMat, 0.45f, PrimitiveType.Cube);
+
+            EnemyDefinition def = LoadOrCreate<EnemyDefinition>(DataDir + "/Boss_SahtePeygamber.asset", d =>
+            {
+                d.displayName = "Sahte Peygamber";
+                d.isBoss = true;
+                d.bossSubtitle = "Hiç kaybetmeyen";
+                d.maxHealth = 650; d.movement = EnemyMovementType.KeepDistance; d.moveSpeed = 3.6f;
+                d.preferredDistance = 7.5f; d.retreatDistance = 4.5f;
+                d.staggerResistance = 1f;
+                d.minCurrency = 0; d.maxCurrency = 0;
+                d.healthBarHeight = 4.2f;
+            });
+
+            // Uzun kapsül (çap 1, boy 3.2 → bodyScale = (1, 1.6, 1))
+            GameObject prefab = BuildEnemy("Boss_SahtePeygamber", def, robeMat, eyeMaterial, new Vector3(1f, 1.6f, 1f), 0.55f, null, root =>
+            {
+                // Yere kadar inen cübbe eteği, altın kuşak, yaka, omuzlar ve taç
+                Primitive(PrimitiveType.Cylinder, "CubbeEtegi", root.transform, new Vector3(0f, 0.55f, 0f), new Vector3(1.5f, 0.55f, 1.5f), robeMat);
+                Primitive(PrimitiveType.Cylinder, "Kusak", root.transform, new Vector3(0f, 1.45f, 0f), new Vector3(1.08f, 0.08f, 1.08f), goldMat);
+                Primitive(PrimitiveType.Cylinder, "Yaka", root.transform, new Vector3(0f, 2.55f, 0f), new Vector3(1.2f, 0.06f, 1.2f), goldMat);
+                Primitive(PrimitiveType.Sphere, "Omuz_L", root.transform, new Vector3(-0.6f, 2.45f, 0f), Vector3.one * 0.45f, goldMat);
+                Primitive(PrimitiveType.Sphere, "Omuz_R", root.transform, new Vector3(0.6f, 2.45f, 0f), Vector3.one * 0.45f, goldMat);
+                Primitive(PrimitiveType.Cylinder, "Tac", root.transform, new Vector3(0f, 3.35f, 0f), new Vector3(0.6f, 0.18f, 0.6f), goldMat);
+                GameObject gem = Primitive(PrimitiveType.Cube, "TacZari", root.transform, new Vector3(0f, 3.7f, 0f), Vector3.one * 0.3f, goldMat);
+                gem.transform.localRotation = Quaternion.Euler(35f, 45f, 0f);
+
+                NavMeshAgent agent = root.GetComponent<NavMeshAgent>();
+                agent.stoppingDistance = 0.5f;
+                FalseProphetBoss brain = root.AddComponent<FalseProphetBoss>();
+                SerializedObject bs = new SerializedObject(brain);
+                bs.FindProperty("projectilePrefab").objectReferenceValue = goldDie;
+                bs.FindProperty("loadedDieMaterial").objectReferenceValue = goldMat;
+                bs.ApplyModifiedPropertiesWithoutUndo();
+            });
+            AssetDatabase.SaveAssets();
+            return prefab;
+        }
+
         // ------------------------------------------------------------------ Elit havuzu ve test karşılaşması
 
         private const string EliteDir = DataDir + "/Elite";

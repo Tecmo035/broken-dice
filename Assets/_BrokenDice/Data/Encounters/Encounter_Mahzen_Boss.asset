@@ -14,36 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BrokenDice.Enemies.EncounterDefinition
   waves:
   - entries:
-    - enemyPrefab: {fileID: 5772987216746369397, guid: b5c4bfcfde0ae6948a22bde9fb58a7c8, type: 3}
-      count: 3
-    - enemyPrefab: {fileID: 193304094579853964, guid: 616734e05a095d84b886e14f08a70114, type: 3}
-      count: 2
-    - enemyPrefab: {fileID: 6826991256211591467, guid: d5f4a357690c8e942890870e2541fa9c, type: 3}
+    - enemyPrefab: {fileID: 96750101812983185, guid: c855030e0fbfd704ca5e99c9d268ae73, type: 3}
       count: 1
-    eliteChance: 0.4
-    delayBefore: 0.6
-    nextWaveWhenAliveAtMost: 1
-  - entries:
-    - enemyPrefab: {fileID: 4523507614511031301, guid: 731985d267c26fb4da42eb0d3a182df9, type: 3}
-      count: 5
-    - enemyPrefab: {fileID: 3117052698766144625, guid: f07f0919a50df7f44b12c5edeabf1455, type: 3}
-      count: 3
-    - enemyPrefab: {fileID: 6826991256211591467, guid: d5f4a357690c8e942890870e2541fa9c, type: 3}
-      count: 2
-    eliteChance: 0.25
-    delayBefore: 0.6
-    nextWaveWhenAliveAtMost: 1
-  - entries:
-    - enemyPrefab: {fileID: 193304094579853964, guid: 616734e05a095d84b886e14f08a70114, type: 3}
-      count: 2
-    - enemyPrefab: {fileID: 5772987216746369397, guid: b5c4bfcfde0ae6948a22bde9fb58a7c8, type: 3}
-      count: 3
-    - enemyPrefab: {fileID: 6826991256211591467, guid: d5f4a357690c8e942890870e2541fa9c, type: 3}
-      count: 2
-    - enemyPrefab: {fileID: 3117052698766144625, guid: f07f0919a50df7f44b12c5edeabf1455, type: 3}
-      count: 2
-    eliteChance: 0.5
-    delayBefore: 0.6
+    eliteChance: 0
+    delayBefore: 0.2
     nextWaveWhenAliveAtMost: 0
   elitePool:
   - {fileID: 11400000, guid: aca109ae65c69a748913192e0ab7aa2b, type: 2}
