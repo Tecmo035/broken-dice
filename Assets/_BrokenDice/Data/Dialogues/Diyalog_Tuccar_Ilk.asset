@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 76d83bd32ec0c264ab15a0254e96fd2b, type: 3}
+  m_Name: Diyalog_Tuccar_Ilk
+  m_EditorClassIdentifier: Assembly-CSharp::BrokenDice.Rooms.NpcDialogue
+  speakerName: "T\xDCCCAR"
+  lines:
+  - "M\xFC\u015Fteri! Ger\xE7ek bir m\xFC\u015Fteri! Kap\u0131y\u0131 ben kilitledim,
+    h\u0131rs\u0131zlar y\xFCz\xFCnden. Sen h\u0131rs\u0131z de\u011Filsin, de\u011Fil
+    mi?"

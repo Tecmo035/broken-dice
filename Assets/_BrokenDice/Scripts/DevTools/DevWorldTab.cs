@@ -79,6 +79,17 @@ namespace BrokenDice.DevTools
                     SaveSystem.Save();
                 });
             }
+            view.AddHeader(() => $"NPC KİLİTLERİ · bulunan: {(GameProgress.FoundNpcs.Count == 0 ? "yok" : string.Join(", ", GameProgress.FoundNpcs))}  {DevPanelView.PermanentTag}");
+            view.AddButton("NPC kilitlerini sıfırla (Eğitmen ve Tüccar kilitli)", () =>
+            {
+                GameProgress.DevSetAllNpcsFound(false);
+                SaveSystem.Save();
+            });
+            view.AddButton("Bütün NPC'leri aç", () =>
+            {
+                GameProgress.DevSetAllNpcsFound(true);
+                SaveSystem.Save();
+            });
             view.AddButton("Parça oturma animasyonlarını yeniden oynat", () =>
             {
                 GameProgress.DevResetPlacedShards();

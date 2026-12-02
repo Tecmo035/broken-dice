@@ -49,6 +49,10 @@ namespace BrokenDice.Dungeons
         [Tooltip("Dünya içi bölüm sırası (ör. 8 = 1-8). 0 ise bu diyarda mini boss yok.")] public int miniBossDungeonIndex;
         [Tooltip("Mini boss bölümünde elit oda yerine açılacak arena. Boşsa özellik kapalı.")] public Room miniBossRoom;
 
+        [Header("NPC kurtarma (kilitli güvenli oda)")]
+        [Tooltip("Bu diyarda bulunacak NPC'ler: bölümün rastgele bir ara odası, NPC ile konuşulana kadar kapısı açılmayan güvenli oda olur.")]
+        public BrokenDice.Rooms.NpcRescue[] npcRescues;
+
         [Header("Kalıcı güç")]
         [Tooltip("Bu temanın bossu yenilince kazanılan kalıcı güç (stat şartsız, her bölüme takılı başlar).")]
         public BrokenDice.Boons.BoonDefinition facePower;

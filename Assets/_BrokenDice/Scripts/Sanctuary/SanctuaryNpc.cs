@@ -19,6 +19,12 @@ namespace BrokenDice.Sanctuary
 
         public SanctuaryRole Role => role;
 
+        private void Awake()
+        {
+            // Zindanda henüz bulunmamış NPC Sığınak'ta görünmez (Eğitmen 1-3'te, Tüccar 1-5'te bulunur)
+            if (!BrokenDice.Core.GameProgress.IsNpcAvailable(role.ToString())) gameObject.SetActive(false);
+        }
+
         private void Update()
         {
             if (!facePlayer || BrokenDice.Player.PlayerRoot.Instance == null) return;

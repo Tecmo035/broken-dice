@@ -51,6 +51,11 @@ namespace BrokenDice.Rooms
         // Açılan her kapının götüreceği oda (savaşsız odalar kapı açılırken belirlenir ki işaret doğru görünsün)
         private readonly Dictionary<RoomExit, RoomPick> exitTargets = new Dictionary<RoomExit, RoomPick>();
         private int nonCombatRooms;
+
+        // NPC kurtarma (1-3 Eğitmen, 1-5 Tüccar): bölümün rastgele bir ara odası kilitli güvenli oda olur
+        private NpcRescue activeRescue;
+        private int rescueRoomNumber = -1;
+        private bool rescueTalked;
         private bool transitioning;
 
         private void Awake()
@@ -145,10 +150,63 @@ namespace BrokenDice.Rooms
                     : null;
             }
 
+            PlanRescue(realm);
+
             string finalLabel = Dungeon.isBossDungeon ? "boss arenası"
                 : isMiniBoss ? "mini boss arenası"
                 : "elit oda";
             Debug.Log($"[Broken Dice] {Dungeon.displayName}: {TotalRooms} oda ({TotalRooms - 1} normal + {finalLabel})");
+        }
+
+        /// <summary>
+        /// Bu bölümde bulunacak, henüz bulunmamış bir NPC varsa güvenli odanın sırasını seçer (ilk ve son oda olamaz).
+        /// NPC zaten bulunmuşsa bölüm normal oynanır.
+        /// </summary>
+        private void PlanRescue(RealmDefinition realm)
+        {
+            activeRescue = null;
+            rescueRoomNumber = -1;
+            rescueTalked = false;
+            if (realm == null || realm.npcRescues == null || Dungeon.isBossDungeon || TotalRooms < 3) return;
+            if (realm.npcRooms == null || System.Array.TrueForAll(realm.npcRooms, r => r == null)) return;
+
+            WorldCatalog catalog = WorldCatalog.Instance;
+            int perWorld = catalog != null ? Mathf.Max(1, catalog.dungeonsPerWorld) : 9;
+            int index = WorldGenerator.IndexInWorld(Dungeon.number, perWorld);
+            int world = WorldGenerator.WorldOf(Dungeon.number, perWorld);
+            foreach (NpcRescue rescue in realm.npcRescues)
+            {
+                if (rescue == null || rescue.dungeonIndex != index || (rescue.world > 0 && rescue.world != world)) continue;
+                if (GameProgress.FoundNpcs.Contains(rescue.npcId)) continue;
+                activeRescue = rescue;
+                rescueRoomNumber = Random.Range(2, TotalRooms); // 2 .. son odadan bir önceki
+                Debug.Log($"[Broken Dice] {Dungeon.displayName}: {rescue.displayName} {rescueRoomNumber}. odada (kilitli güvenli oda).");
+                return;
+            }
+        }
+
+        /// <summary>Kurtarma odasındaki NPC ile konuşma bitti: NPC kaydedilir, bildirim çıkar, kapılar açılır.</summary>
+        public void CompleteRescue()
+        {
+            if (activeRescue == null || rescueTalked) return;
+            rescueTalked = true;
+            // Geliştirici koşusunda da yazılır (test kolaylığı); F1 > BÖLÜM > NPC kilitlerini sıfırla ile geri alınır
+            if (GameProgress.MarkNpcFound(activeRescue.npcId)) SaveSystem.Save();
+            NewDieBanner.Show(activeRescue.joinedMessage);
+            if (CurrentRoom != null) OpenExits(CurrentRoom);
+        }
+
+        private bool InRescueRoom => activeRescue != null && RoomNumber == rescueRoomNumber;
+
+        /// <summary>Kurtarma odasına NPC'yi koyar (odanın NpcPoint'i, yoksa ortası).</summary>
+        private void SpawnRescueNpc(Room room)
+        {
+            Transform point = room.transform.Find("NpcPoint");
+            Vector3 pos = point != null ? point.position : room.transform.position;
+            GameObject npc = new GameObject("RescueNpc_" + activeRescue.npcId);
+            npc.transform.SetParent(room.transform, true);
+            npc.transform.SetPositionAndRotation(pos, point != null ? point.rotation : Quaternion.Euler(0f, 180f, 0f));
+            npc.AddComponent<RescueNpc>().Setup(activeRescue, this);
         }
 
         /// <summary>Bu bölüm diyarın mini boss bölümü mü? (Sıra 0 veya arena boşsa kapalı.)</summary>
@@ -193,6 +251,9 @@ namespace BrokenDice.Rooms
             RoomExit[] exits = room.Exits;
             if (exits == null || exits.Length == 0) return;
 
+            // Kurtarma odası: NPC ile konuşulana kadar kapı kilitli kalır
+            if (InRescueRoom && room == CurrentRoom && !rescueTalked) return;
+
             if (room.Kind == RoomKind.Elite || room.Kind == RoomKind.Boss)
             {
                 exits[0].Open(ExitKind.Finish, RoomReward.None, OnExitPassed);
@@ -203,6 +264,20 @@ namespace BrokenDice.Rooms
             {
                 // Son odadan önce tek kapı açılır: elit oda ya da boss arenası
                 exits[0].Open(Dungeon.isBossDungeon ? ExitKind.Boss : ExitKind.Elite, Dungeon.isBossDungeon ? RoomReward.None : RoomReward.Currency, OnExitPassed);
+                return;
+            }
+
+            // Sıradaki oda kurtarma odasıysa bütün kapılar oraya gider (ödül yok)
+            if (activeRescue != null && RoomNumber + 1 == rescueRoomNumber)
+            {
+                exitTargets.Clear();
+                Room safe = PickFromPool(Dungeon.realm.npcRooms);
+                foreach (RoomExit e in exits)
+                {
+                    if (e == null) continue;
+                    exitTargets[e] = new RoomPick(safe);
+                    e.Open(ExitKind.Normal, RoomReward.None, OnExitPassed);
+                }
                 return;
             }
 
@@ -281,6 +356,7 @@ namespace BrokenDice.Rooms
             if (pick.mirrored) MirrorX(CurrentRoom.transform);
             usedRooms.Add(prefab);
             RoomNumber++;
+            if (InRescueRoom) SpawnRescueNpc(CurrentRoom);
             yield return null; // Yeni odanın NavMesh'i pişsin
 
             if (player != null)

@@ -30,6 +30,36 @@ namespace BrokenDice.Core
         /// <summary>Parça Sunağı'nda yerine oturma animasyonu bir kez oynamış parçalar (diyar numarası).</summary>
         public static readonly HashSet<int> PlacedShards = new HashSet<int>();
 
+        /// <summary>
+        /// Zindanda bulunup Sığınak'a katılan NPC'ler (SanctuaryRole adı: "Trainer", "Merchant").
+        /// Bulunmamış kilitli NPC Sığınak'ta görünmez. Kilitli olanlar: <see cref="LockedNpcs"/>.
+        /// </summary>
+        public static readonly HashSet<string> FoundNpcs = new HashSet<string>();
+
+        /// <summary>Bulunana kadar Sığınak'ta görünmeyen NPC'ler. (Zar Ustası şimdilik baştan açık.)</summary>
+        public static readonly string[] LockedNpcs = { "Trainer", "Merchant" };
+
+        /// <summary>NPC Sığınak'ta görünür mü? Kilitli listede değilse her zaman açık.</summary>
+        public static bool IsNpcAvailable(string npcId) => System.Array.IndexOf(LockedNpcs, npcId) < 0 || FoundNpcs.Contains(npcId);
+
+        /// <summary>NPC'yi bulundu olarak işaretler. Kaydetmez. Yeni bulunduysa true.</summary>
+        public static bool MarkNpcFound(string npcId)
+        {
+            if (string.IsNullOrEmpty(npcId) || !FoundNpcs.Add(npcId)) return false;
+            Changed?.Invoke();
+            return true;
+        }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>Geliştirici: NPC kilitlerini sıfırlar (hepsi kilitli) ya da hepsini açar. Kaydetmez.</summary>
+        public static void DevSetAllNpcsFound(bool found)
+        {
+            FoundNpcs.Clear();
+            if (found) foreach (string id in LockedNpcs) FoundNpcs.Add(id);
+            Changed?.Invoke();
+        }
+#endif
+
         /// <summary>Demo sonu ekranı gösterildi mi? (Bir kez gösterilir; geliştirici panelinden tekrar tetiklenebilir.)</summary>
         public static bool DemoEndSeen { get; private set; }
 
@@ -177,8 +207,10 @@ namespace BrokenDice.Core
         /// <summary>Kayıttan yükleme.</summary>
         public static void Load(int highestUnlocked, IEnumerable<int> shards, IEnumerable<BrokenDice.Boons.BoonDefinition> facePowers,
             IEnumerable<BrokenDice.Boons.BoonDefinition> chosen = null, bool firstDungeonDieGranted = false,
-            IEnumerable<int> placedShards = null, bool demoEndSeen = false)
+            IEnumerable<int> placedShards = null, bool demoEndSeen = false, IEnumerable<string> foundNpcs = null)
         {
+            FoundNpcs.Clear();
+            if (foundNpcs != null) foreach (string n in foundNpcs) if (!string.IsNullOrEmpty(n)) FoundNpcs.Add(n);
             PlacedShards.Clear();
             if (placedShards != null) foreach (int s in placedShards) PlacedShards.Add(s);
             DemoEndSeen = demoEndSeen;
@@ -193,6 +225,6 @@ namespace BrokenDice.Core
             Changed?.Invoke();
         }
 
-        public static void Reset() => Load(1, null, null, null, false, null, false);
+        public static void Reset() => Load(1, null, null, null, false, null, false, null);
     }
 }

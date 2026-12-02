@@ -114,11 +114,55 @@ namespace BrokenDice.EditorTools
                 });
             AddMarker(npc, "NpcPoint", new Vector3(0f, 0.05f, 4f));
 
+            if (id == "Mahzen") EnsureMahzenRescues(realm);
+
             if (IsEmptyPool(realm.emptyRooms)) realm.emptyRooms = new[] { empty };
             if (IsEmptyPool(realm.treasureRooms)) realm.treasureRooms = new[] { treasure };
             if (IsEmptyPool(realm.trapRooms)) realm.trapRooms = new[] { trap };
             if (IsEmptyPool(realm.npcRooms)) realm.npcRooms = new[] { npc };
             EditorUtility.SetDirty(realm);
+        }
+
+        /// <summary>
+        /// 1-3 Eğitmen ve 1-5 Tüccar kurtarma verisi ve ilk karşılaşma diyalogları (Data/Dialogues).
+        /// Sadece yoksa oluşturulur; metinlerde yaptığın değişiklikler korunur.
+        /// </summary>
+        private static void EnsureMahzenRescues(RealmDefinition realm)
+        {
+            const string dir = Root + "/Data/Dialogues";
+            EnsureFolder(dir);
+            NpcDialogue trainer = EnsureDialogue(dir + "/Diyalog_Egitmen_Ilk.asset", "EĞİTMEN",
+                "Bir ziyaretçi! Kapıyı ben kilitledim, kusura bakma. Sohbet etmeyeli 200 yıl oldu.");
+            NpcDialogue merchant = EnsureDialogue(dir + "/Diyalog_Tuccar_Ilk.asset", "TÜCCAR",
+                "Müşteri! Gerçek bir müşteri! Kapıyı ben kilitledim, hırsızlar yüzünden. Sen hırsız değilsin, değil mi?");
+
+            if (realm.npcRescues != null && realm.npcRescues.Length > 0) return;
+            realm.npcRescues = new[]
+            {
+                new NpcRescue
+                {
+                    dungeonIndex = 3, world = 1, npcId = "Trainer", displayName = "EĞİTMEN",
+                    joinedMessage = "EĞİTMEN SIĞINAĞA KATILDI", dialogue = trainer,
+                    bodyMaterial = DevArenaBuilder.GetOrCreateMaterial("GB_NPC_Egitmen", new Color(0.8f, 0.3f, 0.25f)),
+                },
+                new NpcRescue
+                {
+                    dungeonIndex = 5, world = 1, npcId = "Merchant", displayName = "TÜCCAR",
+                    joinedMessage = "TÜCCAR SIĞINAĞA KATILDI", dialogue = merchant,
+                    bodyMaterial = DevArenaBuilder.GetOrCreateMaterial("GB_NPC_Tuccar", new Color(0.55f, 0.35f, 0.75f)),
+                },
+            };
+        }
+
+        private static NpcDialogue EnsureDialogue(string path, string speaker, params string[] lines)
+        {
+            NpcDialogue d = AssetDatabase.LoadAssetAtPath<NpcDialogue>(path);
+            if (d != null) return d;
+            d = ScriptableObject.CreateInstance<NpcDialogue>();
+            d.speakerName = speaker;
+            d.lines = lines;
+            AssetDatabase.CreateAsset(d, path);
+            return d;
         }
 
         private static bool IsEmptyPool(Room[] pool) => pool == null || pool.Length == 0 || System.Array.Exists(pool, r => r == null);

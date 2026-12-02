@@ -35,6 +35,8 @@ namespace BrokenDice.Core
             public List<int> placedShards = new List<int>();
             /// <summary>Demo sonu ekranı gösterildi mi?</summary>
             public bool demoEndSeen;
+            /// <summary>Zindanda bulunup Sığınak'a katılan NPC'ler.</summary>
+            public List<string> foundNpcs = new List<string>();
             public List<string> facePowers = new List<string>();
             public List<string> chosenFacePowers = new List<string>();
             public int strength = PlayerStats.StartingValue;
@@ -79,6 +81,7 @@ namespace BrokenDice.Core
                     shards = new List<int>(GameProgress.Shards),
                     placedShards = new List<int>(GameProgress.PlacedShards),
                     demoEndSeen = GameProgress.DemoEndSeen,
+                    foundNpcs = new List<string>(GameProgress.FoundNpcs),
                     strength = PlayerStats.Strength,
                     agility = PlayerStats.Agility,
                     intellect = PlayerStats.Intellect,
@@ -134,7 +137,7 @@ namespace BrokenDice.Core
             // Göç (sürüm 1): eski kayıtta animasyon listesi yok; zaten alınmış parçalar yerinde sayılır, animasyon tekrar oynamaz
             List<int> placed = d.version < 2 ? new List<int>(d.shards ?? new List<int>()) : d.placedShards;
             GameProgress.Load(d.highestUnlocked, d.shards, ResolveFacePowers(d.facePowers), ResolveFacePowers(d.chosenFacePowers), d.firstDungeonDieGranted,
-                placed, d.demoEndSeen);
+                placed, d.demoEndSeen, MigrateFoundNpcs(d));
 
             SanctuaryCatalog catalog = SanctuaryCatalog.Instance;
             List<RelicDefinition> owned = new List<RelicDefinition>();
@@ -161,6 +164,18 @@ namespace BrokenDice.Core
 
             // Tek kayıt yazımı. Save, Load'u çağırmaz; özyineleme yok.
             if (diceFixed || counterChanged || layoutMigrated) Save();
+        }
+
+        /// <summary>
+        /// Göç: NPC kilidinden önceki kayıtlarda liste yok. 1-3'ü geçmiş oyuncu Eğitmen'i, 1-5'i geçmiş oyuncu Tüccar'ı
+        /// bulmuş sayılır (kurtarma bölümünü bitirmeden ileri gidilemez).
+        /// </summary>
+        private static List<string> MigrateFoundNpcs(SaveData d)
+        {
+            List<string> found = d.foundNpcs != null ? new List<string>(d.foundNpcs) : new List<string>();
+            if (d.highestUnlocked > 3 && !found.Contains("Trainer")) found.Add("Trainer");
+            if (d.highestUnlocked > 5 && !found.Contains("Merchant")) found.Add("Merchant");
+            return found;
         }
 
         private static int CurrentPerWorld => WorldCatalog.Instance != null ? Mathf.Max(1, WorldCatalog.Instance.dungeonsPerWorld) : 9;

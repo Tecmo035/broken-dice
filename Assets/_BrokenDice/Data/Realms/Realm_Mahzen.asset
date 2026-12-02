@@ -44,6 +44,23 @@ MonoBehaviour:
   - {fileID: 837743237392607734, guid: 7cf153f4d99673141a2f8bb68a6f4212, type: 3}
   miniBossDungeonIndex: 8
   miniBossRoom: {fileID: 3248663438473041010, guid: cc384a336925add4a9e91ef4850f729f, type: 3}
+  npcRescues:
+  - dungeonIndex: 3
+    world: 1
+    npcId: Trainer
+    displayName: "E\u011E\u0130TMEN"
+    joinedMessage: "E\u011E\u0130TMEN SI\u011EINA\u011EA KATILDI"
+    dialogue: {fileID: 11400000, guid: 8b653e01199a1ef4e9cba03eef0372e3, type: 2}
+    bodyMaterial: {fileID: 2100000, guid: 156639c6516ffc74a8c0cb61345e4da2, type: 2}
+    visualPrefab: {fileID: 0}
+  - dungeonIndex: 5
+    world: 1
+    npcId: Merchant
+    displayName: "T\xDCCCAR"
+    joinedMessage: "T\xDCCCAR SI\u011EINA\u011EA KATILDI"
+    dialogue: {fileID: 11400000, guid: 5aedd78b3421b214e9e394947f8ba1bd, type: 2}
+    bodyMaterial: {fileID: 2100000, guid: 454c9f2048eeaf946be84171f1716a25, type: 2}
+    visualPrefab: {fileID: 0}
   facePower: {fileID: 0}
   dungeons:
   - {fileID: 11400000, guid: a0f8d011ee5503a46b0b026aa15071a9, type: 2}

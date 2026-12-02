@@ -41,5 +41,6 @@ MonoBehaviour:
   - {fileID: 6431591269444594801, guid: e952507b285449c4099abd5cfe74ca58, type: 3}
   miniBossDungeonIndex: 0
   miniBossRoom: {fileID: 0}
+  npcRescues: []
   facePower: {fileID: 11400000, guid: cec1cef7cb1f26b40a5790aae0942f72, type: 2}
   dungeons: []
