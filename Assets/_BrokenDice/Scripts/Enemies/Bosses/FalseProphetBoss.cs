@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using BrokenDice.CameraSystem;
+using BrokenDice.Cinematics;
 using BrokenDice.Combat;
 using BrokenDice.Player;
 using BrokenDice.UI;
@@ -62,6 +63,10 @@ namespace BrokenDice.Enemies
 
         [Header("Renk")]
         [SerializeField] private Color gold = new Color(1f, 0.78f, 0.25f, 0.95f);
+
+        [Header("Giriş sinematiği (1-9)")]
+        [SerializeField, Tooltip("Girişte Peygamber, esir Zar Ustası'nı arena duvarına zincirlesin mi?")] private bool pinCaptiveMaster = true;
+        [SerializeField, Tooltip("Esir Zar Ustası'nın (gri kutu) rengi.")] private Color captiveColor = new Color(0.78f, 0.75f, 0.68f);
         [SerializeField] private Color crimson = new Color(0.75f, 0.1f, 0.1f, 0.9f);
 
         private EnemyController controller;
@@ -82,6 +87,9 @@ namespace BrokenDice.Enemies
         /// <summary>Peygamber geri çekilmeye başladığında (1-9 kaçış sekansı buradan başlayacak).</summary>
         public static event Action<FalseProphetBoss> Retreated;
 
+        /// <summary>Girişte duvara zincirlenen Zar Ustası (gri kutu). Kaçış sinematiği onu kurtarır.</summary>
+        public static Transform CaptiveMaster { get; private set; }
+
         private float Speed => phase >= 2 ? phaseTwoSpeed : 1f;
 
         private void Awake()
@@ -97,8 +105,86 @@ namespace BrokenDice.Enemies
 
         private void Start()
         {
-            ShowBar(new float[0]);
+            // Giriş sinematiği: Zar Ustası duvara zincirlenir, kamera Peygamber'e yaklaşır, sonda giriş kartı
+            CinematicCast cast = new CinematicCast(transform);
+            if (pinCaptiveMaster)
+            {
+                Vector3 wall = FindWallBehind();
+                Transform captive = CreateCaptiveMaster();
+                cast.Actor("Ek1", captive).Anchor("Duvar", wall).Anchor(CinematicPlayer.AnchorTarget, wall)
+                    .On("ZINCIR_AT", () =>
+                    {
+                        RingPulse.Spawn(transform.position, 3f, gold, 0.5f, 0.25f);
+                        if (IsometricCameraRig.Main != null) IsometricCameraRig.Main.Shake(0.3f, 0.2f);
+                    })
+                    .On("ZINCIR", () => ChainCaptive(captive));
+            }
+            CinematicPlayer.PlayBossIntro(CinematicIds.IntroPeygamber, transform, () => ShowBar(new float[0]), cast);
             StartCoroutine(Brain());
+        }
+
+        /// <summary>Peygamber'in arkasındaki (oyuncudan uzak yöndeki) duvarın önünde bir nokta.</summary>
+        private Vector3 FindWallBehind()
+        {
+            Vector3 away = -transform.forward;
+            PlayerRoot p = PlayerRoot.Instance;
+            if (p != null)
+            {
+                away = transform.position - p.transform.position;
+                away.y = 0f;
+            }
+            away = away.sqrMagnitude > 0.01f ? away.normalized : Vector3.forward;
+            Vector3 origin = transform.position + Vector3.up * 1.5f;
+            Vector3 wall = Physics.Raycast(origin, away, out RaycastHit hit, 25f, ~0, QueryTriggerInteraction.Ignore)
+                ? hit.point - away * 0.7f
+                : origin + away * 8f;
+            wall.y = transform.position.y + 1.7f;
+            return wall;
+        }
+
+        /// <summary>Esir Zar Ustası'nı (gri kapsül) Peygamber ile oyuncu arasında oluşturur.</summary>
+        private Transform CreateCaptiveMaster()
+        {
+            if (CaptiveMaster != null) Destroy(CaptiveMaster.gameObject);
+            Vector3 toPlayer = transform.forward;
+            PlayerRoot p = PlayerRoot.Instance;
+            if (p != null)
+            {
+                toPlayer = p.transform.position - transform.position;
+                toPlayer.y = 0f;
+                toPlayer = toPlayer.sqrMagnitude > 0.01f ? toPlayer.normalized : transform.forward;
+            }
+            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            go.name = "ZarUstasi_Esir";
+            Destroy(go.GetComponent<Collider>());
+            go.transform.position = transform.position + toPlayer * 2.5f + Vector3.up * 1.2f;
+            go.transform.localScale = new Vector3(0.9f, 1.2f, 0.9f);
+            Renderer r = go.GetComponent<Renderer>();
+            r.material.color = captiveColor;
+            CaptiveMaster = go.transform;
+            return go.transform;
+        }
+
+        /// <summary>Altın zincirler (çapraz ince silindirler) Zar Ustası'nı duvara yapıştırır.</summary>
+        private void ChainCaptive(Transform captive)
+        {
+            if (captive == null) return;
+            RingPulse.Spawn(captive.position, 2f, gold, 0.5f, 0.2f);
+            if (IsometricCameraRig.Main != null) IsometricCameraRig.Main.Shake(0.45f, 0.3f);
+            float[] angles = { 40f, -40f, 90f };
+            foreach (float a in angles)
+            {
+                GameObject c = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                c.name = "Zincir";
+                Destroy(c.GetComponent<Collider>());
+                c.transform.SetParent(captive, false);
+                c.transform.localPosition = Vector3.zero;
+                c.transform.localRotation = Quaternion.Euler(0f, 0f, a);
+                c.transform.localScale = new Vector3(0.12f, 0.75f, 0.12f);
+                Renderer r = c.GetComponent<Renderer>();
+                if (loadedDieMaterial != null) r.sharedMaterial = loadedDieMaterial;
+                else r.material.color = gold;
+            }
         }
 
         private void OnDestroy()
@@ -202,8 +288,10 @@ namespace BrokenDice.Enemies
             controller.CancelTelegraphs();
             controller.SetWindup(0f, 0f);
 
+            // Faz geçişi sinematiği: oyun durur, can barı sinematik boyunca gerçek zamanla dolar
+            CinematicPlayer.Play(CinematicIds.FazPeygamber, new CinematicCast(transform).Actor("Boss", transform), null);
             if (IsometricCameraRig.Main != null) IsometricCameraRig.Main.Shake(0.6f, 0.5f);
-            SlowMotion.Play(0.3f, 0.4f);
+            if (!CinematicPlayer.IsPlaying) SlowMotion.Play(0.3f, 0.4f);
             RingPulse.Spawn(transform.position, 6f, gold, 0.8f, 0.35f);
             DamageNumbers.Show(transform.position + Vector3.up * 4.2f, phaseTwoText, UITextKey.EliteLabel, 2.2f, 40f);
             PhaseTwoStarted?.Invoke(this);
@@ -220,13 +308,13 @@ namespace BrokenDice.Enemies
                 if (target > health.Current) health.Heal(target - health.Current);
                 controller.SetWindup(Mathf.Sin(p * Mathf.PI) * 0.9f, 0.25f);
                 FacePlayer();
-                pulse -= Time.deltaTime;
+                pulse -= CinematicPlayer.DeltaTime;
                 if (pulse <= 0f)
                 {
                     pulse = 0.35f;
                     RingPulse.Spawn(transform.position, 2.5f, gold, 0.4f, 0.12f);
                 }
-                t += Time.deltaTime;
+                t += CinematicPlayer.DeltaTime;
                 yield return null;
             }
             if (health.Current < health.Max) health.Heal(health.Max - health.Current);

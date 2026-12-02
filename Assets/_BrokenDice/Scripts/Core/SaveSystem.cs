@@ -38,6 +38,7 @@ namespace BrokenDice.Core
             public bool prophetDieGranted;
             /// <summary>Zindanda bulunup Sığınak'a katılan NPC'ler.</summary>
             public List<string> foundNpcs = new List<string>();
+            public List<string> seenCinematics = new List<string>();
             public List<string> facePowers = new List<string>();
             public List<string> chosenFacePowers = new List<string>();
             public int strength = PlayerStats.StartingValue;
@@ -84,6 +85,7 @@ namespace BrokenDice.Core
                     demoEndSeen = GameProgress.DemoEndSeen,
                     prophetDieGranted = GameProgress.ProphetDieGranted,
                     foundNpcs = new List<string>(GameProgress.FoundNpcs),
+                    seenCinematics = new List<string>(GameProgress.SeenCinematics),
                     strength = PlayerStats.Strength,
                     agility = PlayerStats.Agility,
                     intellect = PlayerStats.Intellect,
@@ -139,7 +141,7 @@ namespace BrokenDice.Core
             // Göç (sürüm 1): eski kayıtta animasyon listesi yok; zaten alınmış parçalar yerinde sayılır, animasyon tekrar oynamaz
             List<int> placed = d.version < 2 ? new List<int>(d.shards ?? new List<int>()) : d.placedShards;
             GameProgress.Load(d.highestUnlocked, d.shards, ResolveFacePowers(d.facePowers), ResolveFacePowers(d.chosenFacePowers), d.firstDungeonDieGranted,
-                placed, d.demoEndSeen, MigrateFoundNpcs(d), d.prophetDieGranted);
+                placed, d.demoEndSeen, MigrateFoundNpcs(d), d.prophetDieGranted, d.seenCinematics);
 
             SanctuaryCatalog catalog = SanctuaryCatalog.Instance;
             List<RelicDefinition> owned = new List<RelicDefinition>();

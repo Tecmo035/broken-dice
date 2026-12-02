@@ -90,6 +90,11 @@ namespace BrokenDice.DevTools
                 GameProgress.DevSetAllNpcsFound(true);
                 SaveSystem.Save();
             });
+            view.AddButton("Sinematik izlenme kaydını sıfırla (hepsi yeniden tam oynar)", () =>
+            {
+                BrokenDice.Core.GameProgress.DevClearSeenCinematics();
+                BrokenDice.Core.SaveSystem.Save();
+            });
             view.AddButton("1-9 kaçış sekansını şimdi oynat (bitince başladığın yere dönersin)", () =>
             {
                 if (BrokenDice.Player.PlayerRoot.Instance == null || BrokenDice.Rooms.EscapeSequence.IsRunning) return;

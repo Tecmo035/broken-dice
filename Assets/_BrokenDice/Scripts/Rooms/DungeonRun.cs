@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using BrokenDice.CameraSystem;
+using BrokenDice.Cinematics;
 using BrokenDice.Combat;
 using BrokenDice.Core;
 using BrokenDice.Dungeons;
@@ -93,45 +94,40 @@ namespace BrokenDice.Rooms
             player.Input.Locked = true;
             yield return new WaitForSeconds(1f);
 
-            // Zar Ustası (gri kutu) oyuncunun yanında belirir
+            // Zar Ustası (duvara zincirli esir; yoksa gri kutu olarak belirir) kurtulur ve duvarı patlatır: sinematik
             Vector3 forward = IsometricCameraRig.Main != null ? Vector3.ProjectOnPlane(IsometricCameraRig.Main.transform.forward, Vector3.up).normalized : Vector3.forward;
             Vector3 side = Vector3.Cross(Vector3.up, forward);
-            Vector3 masterPos = player.transform.position + side * 2.5f;
-            GameObject master = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            master.name = "ZarUstasi_Kurtarici";
-            Destroy(master.GetComponent<Collider>());
-            master.transform.position = masterPos + Vector3.up * 1.2f;
-            master.transform.localScale = new Vector3(0.9f, 1.2f, 0.9f);
-            Material mat = new Material(master.GetComponent<Renderer>().sharedMaterial) { color = new Color(0.78f, 0.75f, 0.68f) };
-            master.GetComponent<Renderer>().sharedMaterial = mat;
-            RingPulse.Spawn(masterPos, 1.6f, new Color(0.85f, 0.82f, 0.72f, 0.9f), 0.4f, 0.2f);
-            DamageNumbers.Show(masterPos + Vector3.up * 3f, "BURADAN! DUVARI AÇIYORUM!", UITextKey.EliteLabel, 1.3f, 30f);
-            yield return new WaitForSeconds(1.1f);
-
-            // Zarı duvara fırlatır: patlama
+            Vector3 besidePlayer = player.transform.position + side * 2.5f + Vector3.up * 1.2f;
             Vector3 wall = player.transform.position + forward * 8f;
-            GameObject die = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            Destroy(die.GetComponent<Collider>());
-            die.transform.localScale = Vector3.one * 0.4f;
-            Vector3 start = masterPos + Vector3.up * 1.5f;
-            float t = 0f;
-            while (t < 0.5f)
+
+            Transform master = FalseProphetBoss.CaptiveMaster;
+            if (master == null)
             {
-                die.transform.position = Vector3.Lerp(start, wall + Vector3.up * 1.2f, t / 0.5f);
-                die.transform.Rotate(Vector3.one, 900f * Time.deltaTime);
-                t += Time.deltaTime;
-                yield return null;
+                GameObject go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+                go.name = "ZarUstasi_Kurtarici";
+                Destroy(go.GetComponent<Collider>());
+                go.transform.position = besidePlayer + side * 1.5f;
+                go.transform.localScale = new Vector3(0.9f, 1.2f, 0.9f);
+                go.GetComponent<Renderer>().material.color = new Color(0.78f, 0.75f, 0.68f);
+                master = go.transform;
             }
-            Destroy(die);
-            RingPulse.Spawn(wall, 4f, CombatUtility.ExplosionColor, 0.6f, 0.35f);
-            RingPulse.Spawn(wall, 2.2f, new Color(0.55f, 0.55f, 0.58f, 0.85f), 0.5f, 0.4f);
-            if (IsometricCameraRig.Main != null) IsometricCameraRig.Main.Shake(0.7f, 0.45f);
-            if (BrokenDice.VFX.ScreenFlashOverlay.Instance != null) BrokenDice.VFX.ScreenFlashOverlay.Instance.Flash(new Color(1f, 0.8f, 0.5f), 0.4f, 0.2f, 1f);
-            BrokenDice.Core.Haptics.Play(0.8f, 0.9f, 0.35f);
-            DamageNumbers.Show(wall + Vector3.up * 2.5f, "YOL AÇILDI", UITextKey.Title, 1f, 30f);
-            yield return new WaitForSeconds(1f);
-            Destroy(master);
-            Destroy(mat, 0.1f);
+            // Zincirler kırılır
+            for (int i = master.childCount - 1; i >= 0; i--) Destroy(master.GetChild(i).gameObject);
+            RingPulse.Spawn(master.position, 1.6f, new Color(1f, 0.78f, 0.25f, 0.9f), 0.4f, 0.2f);
+
+            Transform m = master;
+            bool cinematicDone = false;
+            CinematicCast cast = new CinematicCast(player.transform)
+                .Actor("Ek1", master)
+                .Anchor("OyuncuYani", besidePlayer)
+                .Anchor(CinematicPlayer.AnchorTarget, wall)
+                .On("BURADAN", () => DamageNumbers.Show(m.position + Vector3.up * 2f, "BURADAN! DUVARI AÇIYORUM!", UITextKey.EliteLabel, 1.3f, 30f))
+                .On("ZAR_AT", () => StartCoroutine(ThrowRescueDie(m.position + Vector3.up * 0.4f, wall + Vector3.up * 1.2f)))
+                .On("PATLAMA", () => BlastWall(wall));
+            CinematicPlayer.Play(CinematicIds.UstaDuvarPatlatir, cast, () => cinematicDone = true);
+            while (!cinematicDone) yield return null;
+            yield return new WaitForSeconds(0.4f);
+            if (master != null) Destroy(master.gameObject);
 
             player.Input.Locked = false;
             bool done = false;
@@ -141,6 +137,34 @@ namespace BrokenDice.Rooms
 
             transitioning = false;
             StartCoroutine(FinishDungeon());
+        }
+
+        /// <summary>Zar Ustası'nın zarı duvara uçar (sinematikte gerçek zamanla).</summary>
+        private IEnumerator ThrowRescueDie(Vector3 from, Vector3 to)
+        {
+            GameObject die = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Destroy(die.GetComponent<Collider>());
+            die.transform.localScale = Vector3.one * 0.4f;
+            float t = 0f;
+            while (t < 0.5f && die != null)
+            {
+                die.transform.position = Vector3.Lerp(from, to, t / 0.5f) + Vector3.up * Mathf.Sin(t / 0.5f * Mathf.PI) * 1.5f;
+                die.transform.Rotate(Vector3.one, 900f * CinematicPlayer.DeltaTime);
+                t += CinematicPlayer.DeltaTime;
+                yield return null;
+            }
+            if (die != null) Destroy(die);
+        }
+
+        /// <summary>Duvar patlar: halka, sarsıntı, parlama, titreşim, yazı.</summary>
+        private static void BlastWall(Vector3 wall)
+        {
+            RingPulse.Spawn(wall, 4f, CombatUtility.ExplosionColor, 0.6f, 0.35f);
+            RingPulse.Spawn(wall, 2.2f, new Color(0.55f, 0.55f, 0.58f, 0.85f), 0.5f, 0.4f);
+            if (IsometricCameraRig.Main != null) IsometricCameraRig.Main.Shake(0.7f, 0.45f);
+            if (BrokenDice.VFX.ScreenFlashOverlay.Instance != null) BrokenDice.VFX.ScreenFlashOverlay.Instance.Flash(new Color(1f, 0.8f, 0.5f), 0.4f, 0.2f, 1f);
+            Haptics.Play(0.8f, 0.9f, 0.35f);
+            DamageNumbers.Show(wall + Vector3.up * 2.5f, "YOL AÇILDI", UITextKey.Title, 1f, 30f);
         }
 
         private void OnDestroy()

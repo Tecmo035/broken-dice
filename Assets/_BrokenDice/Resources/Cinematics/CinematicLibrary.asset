@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 377ae83122426a348b00ceeb022ee6cd, type: 3}
+  m_Name: CinematicLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::BrokenDice.Cinematics.CinematicLibrary
+  entries:
+  - id: Giris_CurukCadi
+    timeline: {fileID: 11400000, guid: 5498b7b8667d18844a62cceb39faac72, type: 2}
+    repeatMode: 1
+    shortStart: 1.9
+    skippable: 1
+  - id: Giris_ZarUstasi
+    timeline: {fileID: 11400000, guid: cfe3a4c48b4fb304fb2388fa1f1d75fe, type: 2}
+    repeatMode: 1
+    shortStart: 1.9
+    skippable: 1
+  - id: Giris_SahtePeygamber
+    timeline: {fileID: 11400000, guid: c2aa3f2d16b9cc841a9b5f3d38f8e694, type: 2}
+    repeatMode: 1
+    shortStart: 3.6
+    skippable: 1
+  - id: Faz_SahtePeygamber
+    timeline: {fileID: 11400000, guid: a2d9881c5843bd346a1b5cd8ae95ccb5, type: 2}
+    repeatMode: 1
+    shortStart: 1.4
+    skippable: 1
+  - id: Faz_CurukCadi
+    timeline: {fileID: 11400000, guid: a46f12965d5992f48a49d50a8c8b48c7, type: 2}
+    repeatMode: 1
+    shortStart: 1.2
+    skippable: 1
+  - id: ZarUstasi_DuvarPatlatir
+    timeline: {fileID: 11400000, guid: 692a48e9359d42945a15fb8b06ab1b55, type: 2}
+    repeatMode: 1
+    shortStart: 1.5
+    skippable: 1

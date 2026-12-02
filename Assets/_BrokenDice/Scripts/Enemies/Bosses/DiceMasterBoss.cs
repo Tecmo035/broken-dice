@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using BrokenDice.CameraSystem;
+using BrokenDice.Cinematics;
 using BrokenDice.Combat;
 using BrokenDice.Player;
 using BrokenDice.UI;
@@ -122,7 +123,7 @@ namespace BrokenDice.Enemies
                 ? phaseThresholds
                 : new[] { fleeHealthRatio };
 
-            BossHealthBar.Show(health, title, subtitle, thresholds);
+            CinematicPlayer.PlayBossIntro(CinematicIds.IntroZarUstasi, transform, () => BossHealthBar.Show(health, title, subtitle, thresholds));
             StartCoroutine(Brain());
         }
 

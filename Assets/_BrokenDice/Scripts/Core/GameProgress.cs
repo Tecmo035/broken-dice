@@ -75,6 +75,26 @@ namespace BrokenDice.Core
         }
 #endif
 
+        /// <summary>İlk kez izlenmiş sinematiklerin kimlikleri (tekrar oynanırken kısaltılır ya da atlanır).</summary>
+        public static readonly HashSet<string> SeenCinematics = new HashSet<string>();
+
+        /// <summary>Sinematiği izlendi olarak işaretler. Kaydetmez. Yeni işaretlendiyse true.</summary>
+        public static bool MarkCinematicSeen(string id)
+        {
+            if (string.IsNullOrEmpty(id) || !SeenCinematics.Add(id)) return false;
+            Changed?.Invoke();
+            return true;
+        }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>Geliştirici: izlenen sinematik kaydını siler (hepsi yeniden tam oynar). Kaydetmez.</summary>
+        public static void DevClearSeenCinematics()
+        {
+            SeenCinematics.Clear();
+            Changed?.Invoke();
+        }
+#endif
+
         /// <summary>Demo sonu ekranı gösterildi mi? (Bir kez gösterilir; geliştirici panelinden tekrar tetiklenebilir.)</summary>
         public static bool DemoEndSeen { get; private set; }
 
@@ -243,9 +263,11 @@ namespace BrokenDice.Core
         public static void Load(int highestUnlocked, IEnumerable<int> shards, IEnumerable<BrokenDice.Boons.BoonDefinition> facePowers,
             IEnumerable<BrokenDice.Boons.BoonDefinition> chosen = null, bool firstDungeonDieGranted = false,
             IEnumerable<int> placedShards = null, bool demoEndSeen = false, IEnumerable<string> foundNpcs = null,
-            bool prophetDieGranted = false)
+            bool prophetDieGranted = false, IEnumerable<string> seenCinematics = null)
         {
             ProphetDieGranted = prophetDieGranted;
+            SeenCinematics.Clear();
+            if (seenCinematics != null) foreach (string c in seenCinematics) if (!string.IsNullOrEmpty(c)) SeenCinematics.Add(c);
             FoundNpcs.Clear();
             if (foundNpcs != null) foreach (string n in foundNpcs) if (!string.IsNullOrEmpty(n)) FoundNpcs.Add(n);
             PlacedShards.Clear();

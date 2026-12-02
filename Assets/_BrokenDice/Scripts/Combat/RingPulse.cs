@@ -48,7 +48,8 @@ namespace BrokenDice.Combat
 
         private void Update()
         {
-            age += Time.deltaTime;
+            // Sinematik sırasında (oyun durmuşken) gerçek zamanla büyür
+            age += BrokenDice.Cinematics.CinematicPlayer.DeltaTime;
             float t = Mathf.Clamp01(age / duration);
             Apply(t);
             if (t >= 1f) Destroy(gameObject);

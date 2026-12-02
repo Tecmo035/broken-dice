@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using BrokenDice.CameraSystem;
+using BrokenDice.Cinematics;
 using BrokenDice.Combat;
 using BrokenDice.Player;
 using BrokenDice.UI;
@@ -86,7 +87,8 @@ namespace BrokenDice.Enemies
         private void Start()
         {
             EnemyDefinition d = controller.Definition;
-            BossHealthBar.Show(health, d != null ? d.displayName.ToUpperInvariant() : "BOSS", d != null ? d.bossSubtitle : "", new[] { phase2At, phase3At });
+            CinematicPlayer.PlayBossIntro(CinematicIds.IntroCadi, transform,
+                () => BossHealthBar.Show(health, d != null ? d.displayName.ToUpperInvariant() : "BOSS", d != null ? d.bossSubtitle : "", new[] { phase2At, phase3At }));
             StartCoroutine(Brain());
         }
 
@@ -169,6 +171,7 @@ namespace BrokenDice.Enemies
             controller.StopMoving();
             controller.CancelTelegraphs();
             phase = newPhase;
+            CinematicPlayer.Play(CinematicIds.FazCadi, new CinematicCast(transform).Actor("Boss", transform), null);
 
             Vector3 textPos = transform.position + Vector3.up * 4f;
             if (IsometricCameraRig.Main != null) IsometricCameraRig.Main.Shake(0.5f, 0.4f);
@@ -186,7 +189,7 @@ namespace BrokenDice.Enemies
             {
                 controller.SetWindup(Mathf.Sin(t / transitionTime * Mathf.PI) * 0.8f, 0.2f);
                 FacePlayer();
-                t += Time.deltaTime;
+                t += CinematicPlayer.DeltaTime;
                 yield return null;
             }
             controller.SetWindup(0f, 0f);

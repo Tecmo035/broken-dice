@@ -62,7 +62,8 @@ namespace BrokenDice.Dice
         // ---------------------------------------------------------------- Bilgiler
 
         public bool IsAlive => !dead;
-        public bool IsInvulnerable => invulnerableTimer > 0f || (ExtraInvulnerability != null && ExtraInvulnerability());
+        public bool IsInvulnerable => invulnerableTimer > 0f || BrokenDice.Cinematics.CinematicPlayer.IsPlaying
+                                      || (ExtraInvulnerability != null && ExtraInvulnerability());
 
         /// <summary>Dışarıdan eklenen dokunulmazlık koşulu (örn. dash).</summary>
         public Func<bool> ExtraInvulnerability { get; set; }
