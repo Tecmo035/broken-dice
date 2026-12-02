@@ -31,7 +31,8 @@ namespace BrokenDice.Combat
             float buff = modifiers != null ? modifiers.BuffMultiplier : 1f;
             float crit = modifiers != null ? modifiers.CriticalMultiplier : 2f;
 
-            float damage = (BaseDamage + strength) * RollMultiplier(roll) * item * buff;
+            float rage = modifiers != null ? modifiers.RageDamageMultiplier : 1f;
+            float damage = (BaseDamage + strength) * RollMultiplier(roll) * item * buff * rage;
             if (isCritical) damage *= crit;
 
             return Mathf.Max(1, Mathf.RoundToInt(damage));

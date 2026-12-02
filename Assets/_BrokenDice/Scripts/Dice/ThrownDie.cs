@@ -233,7 +233,7 @@ namespace BrokenDice.Dice
         public bool IsHeavy => heavyRangeMultiplier > 1.001f || heavySplashRadius > 0f;
 
         private float SpeedMultiplier => owner != null && owner.Modifiers != null ? owner.Modifiers.ThrowSpeedMultiplier : 1f;
-        private float SpinMultiplier => owner != null && owner.Modifiers != null ? owner.Modifiers.SpinTimeMultiplier : 1f;
+        private float SpinMultiplier => owner != null && owner.Modifiers != null ? owner.Modifiers.SpinTimeMultiplier * owner.Modifiers.RageSpinMultiplier : 1f;
 
         private void Awake()
         {
@@ -518,7 +518,7 @@ namespace BrokenDice.Dice
             float baseDamage = dash ? impactDamage : hitImpactDamage;
             float strengthScale = dash ? impactStrengthScale : hitImpactStrengthScale;
             float amount = baseDamage + (m != null ? m.StrengthBonus * strengthScale : 0f);
-            if (m != null) amount *= m.ItemMultiplier * m.BuffMultiplier;
+            if (m != null) amount *= m.ItemMultiplier * m.BuffMultiplier * m.RageDamageMultiplier;
             int damage = Mathf.Max(1, Mathf.RoundToInt(amount));
 
             Vector3 point = targetTransform.position + Vector3.up * 1.6f;
@@ -728,8 +728,12 @@ namespace BrokenDice.Dice
         }
 
         /// <summary>Komboya katılan zarların konumlarını sıraya koyup ComboTriggered olayını tetikler.</summary>
+        /// <summary>Herhangi bir zar kombinasyonu tetiklendiğinde (öfke barı gibi genel dinleyiciler için).</summary>
+        public static event System.Action<DiceComboType> AnyComboTriggered;
+
         private void NotifyComboTriggered(DiceComboType comboType, Vector3 center, List<ThrownDie> group, List<int> rolls)
         {
+            AnyComboTriggered?.Invoke(comboType);
             if (ComboTriggered == null) return;
 
             comboEventPositions.Clear();
@@ -808,6 +812,9 @@ namespace BrokenDice.Dice
             LastRoll = Random.Range(1, faces + 1);
             // Kör Talih gibi Lütuflar en düşük atışı yükseltir
             int minRoll = owner != null && owner.Modifiers != null ? owner.Modifiers.MinRoll : 1;
+            // Öfke: sonuç en az zarın ortası olur
+            if (owner != null && owner.Modifiers != null && owner.Modifiers.RageMinRollFraction > 0f)
+                minRoll = Mathf.Max(minRoll, Mathf.CeilToInt(faces * owner.Modifiers.RageMinRollFraction));
             LastRoll = Mathf.Clamp(LastRoll, Mathf.Min(minRoll, faces), faces);
             bool isMax = DamageCalculator.IsCritical(LastRoll, faces, owner != null && owner.Modifiers != null ? owner.Modifiers.CritFaceBonus : 0);
 

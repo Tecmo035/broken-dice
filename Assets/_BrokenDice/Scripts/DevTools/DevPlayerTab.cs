@@ -95,6 +95,7 @@ namespace BrokenDice.DevTools
                 Apply(player, faces);
             });
             view.AddButton("Tam iyileş (bütün zarlar)", () => HealFull(player));
+            view.AddButton("Öfke barını doldur (F / Y ile aç)", () => { if (player.Rage != null) player.Rage.DevFill(); });
             view.AddButton(() => DevSession.DiceOverride != null ? "Kayda dön (zarlar)" : "Kayda dön (zarlar zaten kayıttaki gibi)", () =>
             {
                 RevertDice(player);

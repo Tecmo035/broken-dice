@@ -22,6 +22,7 @@ namespace BrokenDice.Player
         public PlayerAim Aim { get; private set; }
         public DiceHand Dice { get; private set; }
         public CombatModifiers Modifiers { get; private set; }
+        public PlayerRage Rage { get; private set; }
 
         /// <summary>Zarın fırlatıldığı ve geri döndüğü nokta.</summary>
         public Vector3 ThrowOrigin => throwPoint != null ? throwPoint.position : transform.position + Vector3.up * 1.3f;
@@ -38,6 +39,10 @@ namespace BrokenDice.Player
 
             // Kaçınma hamlesi sırasında hasar alınmaz
             Dice.ExtraInvulnerability = () => Motor.IsDashing;
+
+            // Öfke (ulti) prefaba eklenmemişse çalışma anında eklenir
+            Rage = GetComponent<PlayerRage>();
+            if (Rage == null) Rage = gameObject.AddComponent<PlayerRage>();
             Dice.Died += HandleDeath;
         }
 

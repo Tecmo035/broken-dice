@@ -46,6 +46,14 @@ namespace BrokenDice.Combat
         public float CurrencyGainMultiplier { get; set; }
         public float RootOnHitSeconds { get; set; }
 
+        // Öfke (ulti) sırasında geçici değerler. ResetToBase bunlara dokunmaz; PlayerRage açıp kapatır.
+        /// <summary>Öfke: hasar çarpanı (normalde 1).</summary>
+        public float RageDamageMultiplier { get; set; } = 1f;
+        /// <summary>Öfke: zarın dönme süresi çarpanı (küçük = daha hızlı sonuç; normalde 1).</summary>
+        public float RageSpinMultiplier { get; set; } = 1f;
+        /// <summary>Öfke: en düşük sonucun zar yüzüne oranı (0,5 = d6'da en az 3; normalde 0).</summary>
+        public float RageMinRollFraction { get; set; }
+
         // Davranış değiştiren Lütuflar (tabanı hep 0; sadece Lütuf ve eşyalar açar)
         /// <summary>Seken Zar: sonuçtan sonra kaç kez başka düşmana sekeceği.</summary>
         public int RicochetCount { get; set; }

@@ -31,6 +31,9 @@ namespace BrokenDice.Player
         /// <summary>Etkileşim tuşuna bu karede basıldı mı? (E)</summary>
         public bool InteractPressed { get; private set; }
 
+        /// <summary>Öfke (ulti) tuşuna bu karede basıldı mı? (F, kolda Y ya da sağ çubuğa basma)</summary>
+        public bool UltPressed { get; private set; }
+
         /// <summary>Sağ çubuk nişanı (kol). Kullanılmıyorsa sıfır.</summary>
         public Vector2 AimStick { get; private set; }
 
@@ -83,7 +86,7 @@ namespace BrokenDice.Player
             {
                 Move = Vector2.zero;
                 AimStick = Vector2.zero;
-                AttackPressed = AttackHeld = DashPressed = InteractPressed = RecallPressed = false;
+                AttackPressed = AttackHeld = DashPressed = InteractPressed = RecallPressed = UltPressed = false;
                 return;
             }
 
@@ -111,8 +114,11 @@ namespace BrokenDice.Player
             // Şablondaki Interact aksiyonu "basılı tut" etkileşimli olabildiği için E tuşu doğrudan okunuyor
             InteractPressed = keyboard != null && keyboard.eKey.wasPressedThisFrame;
 
+            // Öfke (ulti): F
+            UltPressed = keyboard != null && keyboard.fKey.wasPressedThisFrame;
+
             // Oyun kolu: aksiyon dosyasından bağımsız, tam düzen burada garanti edilir
-            //   Sol çubuk hareket · Sağ çubuk nişan · RT/RB zar at · LT geri çağır · A/LB kaçınma · X etkileşim
+            //   Sol çubuk hareket · Sağ çubuk nişan · RT/RB zar at · LT geri çağır · A/LB kaçınma · X etkileşim · Y/R3 öfke
             Gamepad pad = Gamepad.current;
             if (pad != null)
             {
@@ -125,6 +131,7 @@ namespace BrokenDice.Player
                 DashPressed |= pad.buttonSouth.wasPressedThisFrame || pad.leftShoulder.wasPressedThisFrame;
                 RecallPressed |= pad.leftTrigger.wasPressedThisFrame;
                 InteractPressed |= pad.buttonWest.wasPressedThisFrame;
+                UltPressed |= pad.buttonNorth.wasPressedThisFrame || pad.rightStickButton.wasPressedThisFrame;
             }
             else
             {
@@ -135,7 +142,7 @@ namespace BrokenDice.Player
             // Geliştirici paneli girdiyi kullanıyor
             if (DevBlockCombat || DevBlockAll)
             {
-                AttackPressed = AttackHeld = RecallPressed = false;
+                AttackPressed = AttackHeld = RecallPressed = UltPressed = false;
                 AimStick = Vector2.zero;
             }
             if (DevBlockAll)

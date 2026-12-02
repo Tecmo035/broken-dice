@@ -33,6 +33,9 @@ namespace BrokenDice.Combat
         /// <summary>Hasar işlendiğinde çağrılır.</summary>
         public event Action<DamageInfo> Damaged;
 
+        /// <summary>Herhangi bir Health hasar aldığında (öfke barı gibi genel dinleyiciler için).</summary>
+        public static event Action<Health, DamageInfo> AnyDamaged;
+
         /// <summary>İyileşme olduğunda çağrılır (iyileşen miktar).</summary>
         public event Action<int> Healed;
 
@@ -69,6 +72,7 @@ namespace BrokenDice.Combat
             invulnerableTimer = invulnerabilityAfterHit;
 
             Damaged?.Invoke(info);
+            AnyDamaged?.Invoke(this, info);
             Changed?.Invoke(Current, maxHealth);
 
             if (Current == 0)
