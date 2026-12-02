@@ -80,6 +80,9 @@ namespace BrokenDice.Player
         /// <summary>Oda geçişi gibi durumlarda true: yürüme, dash ve yerçekimi uygulanmaz.</summary>
         public bool Frozen { get; set; }
 
+        /// <summary>Yürüme hızı çarpanı (ağır saldırı şarjı gibi geçici yavaşlatmalar). Dash'i etkilemez.</summary>
+        public float MoveSpeedMultiplier { get; set; } = 1f;
+
         /// <summary>Kaçınma başladığında çağrılır.</summary>
         public event Action Dashed;
 
@@ -259,7 +262,7 @@ namespace BrokenDice.Player
         {
             if (rootTimer > 0f) rootTimer -= dt;
             // Kökle tutulan oyuncu yürüyemez ama dash ile kurtulabilir
-            Vector3 walk = rootTimer > 0f ? Vector3.zero : moveDirection * walkSpeed;
+            Vector3 walk = rootTimer > 0f ? Vector3.zero : moveDirection * walkSpeed * MoveSpeedMultiplier;
             Vector3 horizontal = IsDashing ? dashDirection * dashSpeed : walk;
             Velocity = horizontal;
 

@@ -62,6 +62,13 @@ namespace BrokenDice.Dice
         [SerializeField, Tooltip("ÇİFT patlama yarıçapı.")] private float comboPairRadius = 2.5f;
         [SerializeField, Tooltip("ÜÇLÜ patlama yarıçapı.")] private float comboTripleRadius = 3.6f;
 
+        [Header("Ağır saldırı (alev izi)")]
+        [SerializeField, Tooltip("3 zarlık ağır atışta zarın arkasındaki alev izinin süresi (sn).")] private float flameTrailTime = 0.28f;
+        [SerializeField, Tooltip("Alev izinin başlangıç genişliği.")] private float flameTrailWidth = 0.55f;
+        [SerializeField, Tooltip("Alev izinin baş rengi.")] private Color flameHeadColor = new Color(1f, 0.95f, 0.55f, 1f);
+        [SerializeField, Tooltip("Alev izinin orta rengi.")] private Color flameMidColor = new Color(1f, 0.45f, 0.1f, 0.85f);
+        [SerializeField, Tooltip("Alev izinin kuyruk rengi.")] private Color flameTailColor = new Color(0.6f, 0.08f, 0.02f, 0f);
+
         [Header("Geri çağırma")]
         [SerializeField, Tooltip("Çağrılan zarın dönüş hızı çarpanı.")] private float recallSpeedMultiplier = 1.5f;
 
@@ -128,6 +135,9 @@ namespace BrokenDice.Dice
         private bool recalled;
         private bool resolvingGroup;
         private bool returnStrikes;     // Dönüşte ilk değdiği düşmanda durup sonuç atma (ikinci şans) hakkı
+        private float heavyRangeMultiplier = 1f;   // Ağır atış: menzil çarpanı
+        private float heavySplashRadius;           // Ağır atış: sonuç hasarının etrafa yayıldığı yarıçap (0 = yok)
+        private TrailRenderer flameTrail;          // 3 zarlık ağır atışın alev izi (ilk kullanımda oluşturulur)
         private IDamageable returnSkip; // Bu dönüşte zarı sektiren kalkanlı düşman: ona tekrar takılmaz
         private float deflectTimer;     // > 0 iken zar kalkandan yana sekiyor
         private Vector3 deflectDir;
@@ -219,6 +229,9 @@ namespace BrokenDice.Dice
         /// <summary>Son atılan sonuç.</summary>
         public int LastRoll { get; private set; }
 
+        /// <summary>Bu atış ağır saldırı mı (menzil/alan büyütülmüş)?</summary>
+        public bool IsHeavy => heavyRangeMultiplier > 1.001f || heavySplashRadius > 0f;
+
         private float SpeedMultiplier => owner != null && owner.Modifiers != null ? owner.Modifiers.ThrowSpeedMultiplier : 1f;
         private float SpinMultiplier => owner != null && owner.Modifiers != null ? owner.Modifiers.SpinTimeMultiplier : 1f;
 
@@ -252,6 +265,9 @@ namespace BrokenDice.Dice
             homingTarget = homing;
             impactThrow = impact;
             damageScale = 1f;
+            heavyRangeMultiplier = 1f;
+            heavySplashRadius = 0f;
+            SetFlame(false);
             bouncesLeft = hand != null && hand.Modifiers != null ? hand.Modifiers.RicochetCount : 0;
             owner = hand;
             aimDirection.y = 0f;
@@ -270,9 +286,57 @@ namespace BrokenDice.Dice
             Launched?.Invoke(impact);
         }
 
+        /// <summary>
+        /// Ağır saldırı: Launch'tan hemen sonra çağrılır. Menzili büyütür, sonuç hasarını etrafa yayar,
+        /// flame açıksa zarın arkasında alev izi bırakır (3 zarlık atış).
+        /// </summary>
+        public void SetHeavy(float rangeMultiplier, float splashRadius, bool flame)
+        {
+            heavyRangeMultiplier = Mathf.Max(1f, rangeMultiplier);
+            heavySplashRadius = Mathf.Max(0f, splashRadius);
+            SetFlame(flame);
+        }
+
+        /// <summary>Alev izini açar/kapatır. İz ilk ihtiyaçta oluşturulur (gri kutu: sadece TrailRenderer).</summary>
+        private void SetFlame(bool on)
+        {
+            if (!on)
+            {
+                if (flameTrail != null) flameTrail.emitting = false;
+                return;
+            }
+
+            if (flameTrail == null)
+            {
+                GameObject go = new GameObject("AlevIzi");
+                go.transform.SetParent(transform, false);
+                flameTrail = go.AddComponent<TrailRenderer>();
+                Shader shader = Shader.Find("Sprites/Default");
+                if (shader != null) flameTrail.sharedMaterial = new Material(shader) { name = "Alev İzi" };
+                flameTrail.time = flameTrailTime;
+                flameTrail.minVertexDistance = 0.1f;
+                flameTrail.widthCurve = new AnimationCurve(new Keyframe(0f, flameTrailWidth), new Keyframe(1f, 0f));
+                flameTrail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                flameTrail.receiveShadows = false;
+                flameTrail.colorGradient = FlameGradient();
+            }
+            flameTrail.Clear();
+            flameTrail.emitting = true;
+        }
+
+        private Gradient FlameGradient()
+        {
+            Gradient g = new Gradient();
+            g.SetKeys(
+                new[] { new GradientColorKey(flameHeadColor, 0f), new GradientColorKey(flameMidColor, 0.35f), new GradientColorKey(flameTailColor, 1f) },
+                new[] { new GradientAlphaKey(flameHeadColor.a, 0f), new GradientAlphaKey(flameMidColor.a, 0.35f), new GradientAlphaKey(flameTailColor.a, 1f) });
+            return g;
+        }
+
         /// <summary>Zarı ele geri koyar (görünmez olur).</summary>
         public void Stow()
         {
+            SetFlame(false);
             State = DieState.InHand;
             recalled = false;
             currentSpinDuration = 0f;
@@ -347,7 +411,7 @@ namespace BrokenDice.Dice
             travelled += step;
 
             // Iskalama: menzilin sonuna ulaştı, dönüşte ilk değdiği düşmanda durabilir
-            if (travelled >= range) BeginReturn(true);
+            if (travelled >= range * heavyRangeMultiplier) BeginReturn(true);
         }
 
         /// <summary>Kol nişan yardımı: zar seçilen hedefe doğru hafifçe kıvrılır (Hades'teki mıknatıs hissi).</summary>
@@ -785,6 +849,12 @@ namespace BrokenDice.Dice
                     // Hasar sayısı zarın rakamını kapatmasın diye yana kayarak çıkar
                     DamageNumbers.ShowDamage(point, damage, critical, targetTransform);
                     PlayFeedback(critical);
+
+                    // Ağır atış: sonuç hasarının yarısı çevredeki düşmanlara yayılır
+                    if (heavySplashRadius > 0f)
+                    {
+                        CombatUtility.Explode(targetTransform.position, heavySplashRadius, Mathf.Max(1, damage / 2), source, false, target, 0.2f);
+                    }
 
                     // Patlayan Talih: kritik vuruş etrafa yayılır
                     float blast = owner != null && owner.Modifiers != null ? owner.Modifiers.CritExplosionRadius : 0f;
@@ -1266,6 +1336,9 @@ namespace BrokenDice.Dice
             targetEnemy = null;
             currentSpinDuration = 0f;
             currentReturnSpeed = returnStartSpeed * SpeedMultiplier;
+            heavyRangeMultiplier = 1f;
+            heavySplashRadius = 0f;
+            SetFlame(false);
             State = DieState.Returning;
             ReturnStarted?.Invoke();
         }

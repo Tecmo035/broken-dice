@@ -63,8 +63,8 @@ namespace BrokenDice.UI
             lastPad = UIInput.UsingGamepad;
             string k(string key) => $"<color=#f2c24f>{key}</color>";
             text.text = lastPad
-                ? $"{k("RT")} zar at   {k("LT")} geri çağır\n{k("A")} dash   {k("X")} etkileşim   {k("Start")} menü"
-                : $"{k("Sol tık")} zar at   {k("Sağ tık / Q")} geri çağır\n{k("Space")} dash   {k("E")} etkileşim   {k("Esc")} menü";
+                ? $"{k("RT")} zar at (tut: ağır)   {k("LT")} geri çağır\n{k("A")} dash   {k("X")} etkileşim   {k("Start")} menü"
+                : $"{k("Sol tık")} zar at (tut: ağır)   {k("Sağ tık / Q")} geri çağır\n{k("Space")} dash   {k("E")} etkileşim   {k("Esc")} menü";
         }
     }
 }

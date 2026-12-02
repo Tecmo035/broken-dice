@@ -192,6 +192,40 @@ namespace BrokenDice.Dice
             return true;
         }
 
+        /// <summary>
+        /// Ağır saldırı: eldeki en güçlü "count" zarı aynı anda yelpaze gibi fırlatır. Atılan zar sayısını döndürür.
+        /// </summary>
+        /// <param name="spreadDegrees">İki komşu zar arasındaki açı.</param>
+        /// <param name="rangeMultiplier">Menzil çarpanı.</param>
+        /// <param name="splashRadius">Sonuç hasarının etrafa yayıldığı yarıçap.</param>
+        /// <param name="flame">Zarların arkasında alev izi olsun mu (3 zarlık atış).</param>
+        public int ThrowHeavy(Vector3 aimDirection, int count, float spreadDegrees, float rangeMultiplier, float splashRadius, bool flame, Transform homingTarget = null)
+        {
+            if (dead || count <= 0) return 0;
+
+            heavyPicks.Clear();
+            foreach (ThrownDie d in dice) if (d.State == DieState.InHand) heavyPicks.Add(d);
+            if (heavyPicks.Count == 0) return 0;
+            heavyPicks.Sort((a, b) => b.Faces.CompareTo(a.Faces));
+            int n = Mathf.Min(count, heavyPicks.Count);
+
+            aimDirection.y = 0f;
+            if (aimDirection.sqrMagnitude < 0.0001f) aimDirection = transform.forward;
+            for (int i = 0; i < n; i++)
+            {
+                // Ortadaki zar tam nişana gider (homing sadece ona), diğerleri iki yana açılır
+                float angle = (i - (n - 1) * 0.5f) * spreadDegrees;
+                Vector3 dir = Quaternion.AngleAxis(angle, Vector3.up) * aimDirection;
+                bool center = Mathf.Abs(angle) < 0.01f || n == 1;
+                heavyPicks[i].Launch(this, ThrowOrigin, dir, center ? homingTarget : null, false);
+                heavyPicks[i].SetHeavy(rangeMultiplier, splashRadius, flame);
+            }
+            Changed?.Invoke();
+            return n;
+        }
+
+        private readonly List<ThrownDie> heavyPicks = new List<ThrownDie>();
+
         /// <summary>Geri dönen zar yakalanınca ThrownDie çağırır.</summary>
         public void Catch(ThrownDie die)
         {
