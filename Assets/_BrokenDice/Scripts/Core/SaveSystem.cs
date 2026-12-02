@@ -18,7 +18,7 @@ namespace BrokenDice.Core
     public static class SaveSystem
     {
         private const string FileName = "brokendice_save.json";
-        private const int Version = 1;
+        private const int Version = 2; // 2: Parça Sunağı animasyonları ve demo sonu bayrağı
 
         [Serializable]
         private class SaveData
@@ -29,6 +29,10 @@ namespace BrokenDice.Core
             /// <summary>1-1 ilk kez bitirildiğinde verilen kalıcı hikâye zarı verildi mi (eski kayıtlarda yok → false).</summary>
             public bool firstDungeonDieGranted;
             public List<int> shards = new List<int>();
+            /// <summary>Sunağa oturma animasyonu oynamış parçalar (sürüm 1 kayıtlarda yok → sahip olunanlar oynamış sayılır).</summary>
+            public List<int> placedShards = new List<int>();
+            /// <summary>Demo sonu ekranı gösterildi mi?</summary>
+            public bool demoEndSeen;
             public List<string> facePowers = new List<string>();
             public List<string> chosenFacePowers = new List<string>();
             public int strength = PlayerStats.StartingValue;
@@ -70,6 +74,8 @@ namespace BrokenDice.Core
                     highestUnlocked = GameProgress.HighestUnlockedDungeon,
                     firstDungeonDieGranted = GameProgress.FirstDungeonDieGranted,
                     shards = new List<int>(GameProgress.Shards),
+                    placedShards = new List<int>(GameProgress.PlacedShards),
+                    demoEndSeen = GameProgress.DemoEndSeen,
                     strength = PlayerStats.Strength,
                     agility = PlayerStats.Agility,
                     intellect = PlayerStats.Intellect,
@@ -112,7 +118,10 @@ namespace BrokenDice.Core
             Currency.Load(d.currency);
             PlayerStats.Load(d.strength, d.agility, d.intellect, d.vitality);
             PlayerStats.LoadVitalityDiceGranted(d.vitalityDiceGranted);
-            GameProgress.Load(d.highestUnlocked, d.shards, ResolveFacePowers(d.facePowers), ResolveFacePowers(d.chosenFacePowers), d.firstDungeonDieGranted);
+            // Göç (sürüm 1): eski kayıtta animasyon listesi yok; zaten alınmış parçalar yerinde sayılır, animasyon tekrar oynamaz
+            List<int> placed = d.version < 2 ? new List<int>(d.shards ?? new List<int>()) : d.placedShards;
+            GameProgress.Load(d.highestUnlocked, d.shards, ResolveFacePowers(d.facePowers), ResolveFacePowers(d.chosenFacePowers), d.firstDungeonDieGranted,
+                placed, d.demoEndSeen);
 
             SanctuaryCatalog catalog = SanctuaryCatalog.Instance;
             List<RelicDefinition> owned = new List<RelicDefinition>();

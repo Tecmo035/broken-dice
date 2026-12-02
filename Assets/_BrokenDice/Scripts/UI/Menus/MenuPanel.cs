@@ -103,6 +103,12 @@ namespace BrokenDice.UI
             subtitleText.text = subtitle;
         }
 
+        /// <summary>Satır listesinin dikey konumunu değiştirir (listenin üst kenarı, ekran ortasına göre).</summary>
+        public void SetListTop(float y)
+        {
+            if (list != null) list.anchoredPosition = new Vector2(list.anchoredPosition.x, y);
+        }
+
         public void Clear()
         {
             foreach (Row r in rows) if (r.text != null) Destroy(r.text.gameObject);

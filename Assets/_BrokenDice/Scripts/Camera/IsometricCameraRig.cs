@@ -45,6 +45,13 @@ namespace BrokenDice.CameraSystem
         private float shakeDuration;
         private float shakeTimeLeft;
 
+        // Geçici odak (ör. demo sonunda sunağa dönüş): hedef, yumuşaklık ve yakınlık geçici olarak değişir
+        private Transform focusTarget;
+        private float focusSmoothTime;
+        private float focusOrthoSize;
+        private float currentOrthoSize = -1f;
+        private float orthoVelocity;
+
         private void Awake()
         {
             Main = this;
@@ -62,7 +69,8 @@ namespace BrokenDice.CameraSystem
             if (target == null) return;
 
             ApplyLens();
-            followPosition = Vector3.SmoothDamp(followPosition, GetDesiredPosition(), ref followVelocity, smoothTime);
+            float smooth = focusTarget != null ? focusSmoothTime : smoothTime;
+            followPosition = Vector3.SmoothDamp(followPosition, GetDesiredPosition(), ref followVelocity, smooth);
             transform.position = followPosition + GetShakeOffset();
         }
 
@@ -70,6 +78,26 @@ namespace BrokenDice.CameraSystem
         public void SetTarget(Transform newTarget)
         {
             target = newTarget;
+        }
+
+        /// <summary>
+        /// Kamerayı geçici olarak başka bir noktaya yavaşça götürür (oyuncu takibi bırakılır).
+        /// orthoSize ≤ 0 ise yakınlık değişmez. Bitince <see cref="ClearFocus"/> çağrılmalı.
+        /// </summary>
+        public void SetFocus(Transform focus, float focusSmooth, float orthoSize)
+        {
+            focusTarget = focus;
+            focusSmoothTime = Mathf.Max(0.01f, focusSmooth);
+            focusOrthoSize = orthoSize;
+        }
+
+        /// <summary>Geçici odağı bırakır; kamera yumuşakça oyuncuya ve normal yakınlığa döner.</summary>
+        public void ClearFocus(float returnSmooth = 0.6f)
+        {
+            if (focusTarget == null) return;
+            focusTarget = null;
+            focusOrthoSize = -1f;
+            focusSmoothTime = Mathf.Max(0.01f, returnSmooth);
         }
 
         /// <summary>Kamerayı yumuşatma olmadan hedefin üstüne yerleştirir (sahne kurulumu, ışınlanma).</summary>
@@ -118,12 +146,18 @@ namespace BrokenDice.CameraSystem
 
             transform.rotation = Quaternion.Euler(pitch, yaw, 0f);
             cam.orthographic = true;
-            cam.orthographicSize = orthographicSize;
+
+            // Odak varken yakınlık yavaşça değişir; odak bitince normale döner
+            float wanted = focusTarget != null && focusOrthoSize > 0f ? focusOrthoSize : orthographicSize;
+            if (currentOrthoSize < 0f || !Application.isPlaying) currentOrthoSize = wanted;
+            else currentOrthoSize = Mathf.SmoothDamp(currentOrthoSize, wanted, ref orthoVelocity, Mathf.Max(0.05f, focusSmoothTime));
+            cam.orthographicSize = currentOrthoSize;
         }
 
         private Vector3 GetDesiredPosition()
         {
-            return target.position - transform.rotation * Vector3.forward * distance;
+            Transform t = focusTarget != null ? focusTarget : target;
+            return t.position - transform.rotation * Vector3.forward * distance;
         }
     }
 }

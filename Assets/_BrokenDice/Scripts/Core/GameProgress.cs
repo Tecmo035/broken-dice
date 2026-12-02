@@ -27,6 +27,44 @@ namespace BrokenDice.Core
         /// <summary>Parçası alınmış diyarlar (diyar numarası).</summary>
         public static readonly HashSet<int> Shards = new HashSet<int>();
 
+        /// <summary>Parça Sunağı'nda yerine oturma animasyonu bir kez oynamış parçalar (diyar numarası).</summary>
+        public static readonly HashSet<int> PlacedShards = new HashSet<int>();
+
+        /// <summary>Demo sonu ekranı gösterildi mi? (Bir kez gösterilir; geliştirici panelinden tekrar tetiklenebilir.)</summary>
+        public static bool DemoEndSeen { get; private set; }
+
+        /// <summary>Parçanın sunağa oturma animasyonu oynadı olarak işaretler. Kaydetmez.</summary>
+        public static void MarkShardPlaced(int realmIndex)
+        {
+            if (PlacedShards.Add(realmIndex)) Changed?.Invoke();
+        }
+
+        /// <summary>Demo sonu ekranı bayrağını değiştirir. Kaydetmez.</summary>
+        public static void SetDemoEndSeen(bool seen)
+        {
+            if (DemoEndSeen == seen) return;
+            DemoEndSeen = seen;
+            Changed?.Invoke();
+        }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>Geliştirici: parçayı verir ya da geri alır (geri alınca oturma animasyonu da sıfırlanır). Kaydetmez.</summary>
+        public static void DevSetShard(int realmIndex, bool owned)
+        {
+            bool changed = owned ? Shards.Add(realmIndex) : Shards.Remove(realmIndex);
+            if (!owned) changed |= PlacedShards.Remove(realmIndex);
+            if (changed) Changed?.Invoke();
+        }
+
+        /// <summary>Geliştirici: bütün parça oturma animasyonlarını yeniden oynatılabilir yapar. Kaydetmez.</summary>
+        public static void DevResetPlacedShards()
+        {
+            if (PlacedShards.Count == 0) return;
+            PlacedShards.Clear();
+            Changed?.Invoke();
+        }
+#endif
+
         /// <summary>Bosslardan kazanılan kalıcı güçler (Yüz Gücü), kazanılma sırasıyla.</summary>
         public static readonly List<BrokenDice.Boons.BoonDefinition> FacePowers = new List<BrokenDice.Boons.BoonDefinition>();
 
@@ -138,8 +176,12 @@ namespace BrokenDice.Core
 
         /// <summary>Kayıttan yükleme.</summary>
         public static void Load(int highestUnlocked, IEnumerable<int> shards, IEnumerable<BrokenDice.Boons.BoonDefinition> facePowers,
-            IEnumerable<BrokenDice.Boons.BoonDefinition> chosen = null, bool firstDungeonDieGranted = false)
+            IEnumerable<BrokenDice.Boons.BoonDefinition> chosen = null, bool firstDungeonDieGranted = false,
+            IEnumerable<int> placedShards = null, bool demoEndSeen = false)
         {
+            PlacedShards.Clear();
+            if (placedShards != null) foreach (int s in placedShards) PlacedShards.Add(s);
+            DemoEndSeen = demoEndSeen;
             ChosenFacePowers.Clear();
             if (chosen != null) foreach (var c in chosen) if (c != null && !ChosenFacePowers.Contains(c)) ChosenFacePowers.Add(c);
             HighestUnlockedDungeon = Math.Max(1, highestUnlocked);
@@ -151,6 +193,6 @@ namespace BrokenDice.Core
             Changed?.Invoke();
         }
 
-        public static void Reset() => Load(1, null, null, null, false);
+        public static void Reset() => Load(1, null, null, null, false, null, false);
     }
 }

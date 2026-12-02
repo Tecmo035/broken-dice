@@ -1,6 +1,8 @@
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 using System.Collections;
+using BrokenDice.Core;
 using BrokenDice.Dungeons;
+using BrokenDice.Sanctuary;
 using BrokenDice.Enemies;
 using BrokenDice.Rooms;
 using UnityEngine;
@@ -45,6 +47,8 @@ namespace BrokenDice.DevTools
                     i => panel.StartDungeon(WorldGenerator.NumberOf(world, i + 1)));
             }
 
+            BuildSanctuarySection(view, panel, catalog);
+
             DungeonRun run = DungeonRun.Current;
             if (run == null)
             {
@@ -57,6 +61,45 @@ namespace BrokenDice.DevTools
             view.AddButton("Sonraki odaya geç", () => { if (run != null) run.DevNextRoom(); });
             view.AddButton(() => run != null && run.Dungeon != null && run.Dungeon.isBossDungeon ? "Doğrudan boss arenasına git" : "Doğrudan elit odaya git",
                 () => { if (run != null) run.DevFinalRoom(); });
+        }
+
+        /// <summary>Parça Sunağı ve demo sonu: parça ver/al, oturma animasyonlarını sıfırla, demo sonunu tetikle.</summary>
+        private static void BuildSanctuarySection(DevPanelView view, DevPanel panel, WorldCatalog catalog)
+        {
+            view.AddHeader($"PARÇA SUNAĞI · kayda yazılır {DevPanelView.PermanentTag}");
+            System.Collections.Generic.HashSet<int> seen = new System.Collections.Generic.HashSet<int>();
+            foreach (RealmDefinition realm in catalog.themes)
+            {
+                if (realm == null || !seen.Add(realm.realmIndex)) continue;
+                int index = realm.realmIndex;
+                string name = realm.displayName;
+                view.AddOption($"Parça: {name}", () => GameProgress.Shards.Contains(index) ? "VAR" : "YOK", _ =>
+                {
+                    GameProgress.DevSetShard(index, !GameProgress.Shards.Contains(index));
+                    SaveSystem.Save();
+                });
+            }
+            view.AddButton("Parça oturma animasyonlarını yeniden oynat", () =>
+            {
+                GameProgress.DevResetPlacedShards();
+                SaveSystem.Save();
+            });
+            view.AddButton(() => DemoEndSequence.Instance != null
+                    ? "Demo sonu ekranını şimdi göster"
+                    : $"Demo sonu: bir sonraki Sığınak dönüşünde göster ({(GameProgress.DemoEndSeen ? "görüldü" : "görülmedi")})",
+                () =>
+                {
+                    if (DemoEndSequence.Instance != null)
+                    {
+                        panel.Close();
+                        DemoEndSequence.Instance.Play();
+                    }
+                    else
+                    {
+                        GameProgress.SetDemoEndSeen(false);
+                        SaveSystem.Save();
+                    }
+                });
         }
 
         private static string RunInfo(DungeonRun run)

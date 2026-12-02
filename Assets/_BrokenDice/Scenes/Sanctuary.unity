@@ -1704,6 +1704,8 @@ GameObject:
   m_Component:
   - component: {fileID: 1030061582}
   - component: {fileID: 1030061583}
+  - component: {fileID: 1030061585}
+  - component: {fileID: 1030061584}
   m_Layer: 0
   m_Name: GodsDieAltar
   m_TagString: Untagged
@@ -1744,6 +1746,68 @@ MonoBehaviour:
   radius: 2.8
   role: 3
   facePlayer: 0
+--- !u!114 &1030061584
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1030061581}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 05cd2cb749b66b94d8de01a2a1054a80, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BrokenDice.Sanctuary.DemoEndSequence
+  demoFinalDungeonNumber: 18
+  lines:
+  - "Bir y\xFCz daha geri d\xF6nd\xFC."
+  - "Ama g\xF6ky\xFCz\xFCnde h\xE2l\xE2 say\u0131s\u0131z s\xF6n\xFCk y\u0131ld\u0131z
+    var..."
+  - "\u2014 DEMO SONU \u2014"
+  returnLabel: "S\u0131\u011F\u0131nak'a D\xF6n"
+  mainMenuLabel: "Ana Men\xFC"
+  mainMenuScene: MainMenu
+  startDelay: 0.8
+  cameraSmooth: 1.2
+  cameraOrthoSize: 6.5
+  cameraHold: 2.2
+  lineFadeTime: 1.2
+  lineGap: 1.1
+  optionsDelay: 0.8
+--- !u!114 &1030061585
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1030061581}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 31e73cb18d840ae418a0fb5186cb680e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BrokenDice.Sanctuary.ShardAltar
+  slotRadius: 2.6
+  startAngle: -90
+  angleStep: 0
+  shardHeight: 1.25
+  shardScale: {x: 0.35, y: 0.6, z: 0.35}
+  shardPrefab: {fileID: 0}
+  socketMaterial: {fileID: 2100000, guid: 67fc2316248490e4f9f3294cf8c216c6, type: 2}
+  shardMaterial: {fileID: 2100000, guid: 1a7e42180e527324e954023f0955fb84, type: 2}
+  emptyMaterial: {fileID: 2100000, guid: 8d24c80821f48bd42bbff0eb9a6fab8c, type: 2}
+  vfxLibrary: {fileID: 11400000, guid: f5ac69f3e637be24db4176ddb4217846, type: 2}
+  glowColor: {r: 1, g: 0.78, b: 0.3, a: 1}
+  glowIntensity: 2.2
+  glowRange: 3
+  pulseSpeed: 2
+  spinSpeed: 35
+  placeDelay: 1.2
+  placeDuration: 2.2
+  placeStartHeight: 4.5
+  burstIntensity: 9
+  burstDuration: 0.6
+  focusCamera: 1
+  cameraFocusSmooth: 0.5
 --- !u!1 &1064634189
 GameObject:
   m_ObjectHideFlags: 0

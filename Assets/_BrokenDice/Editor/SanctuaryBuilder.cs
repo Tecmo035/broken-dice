@@ -391,6 +391,59 @@ namespace BrokenDice.EditorTools
             so.FindProperty("facePlayer").boolValue = false;
             so.FindProperty("radius").floatValue = 2.8f;
             so.ApplyModifiedPropertiesWithoutUndo();
+
+            AddShardAltar(altar);
+        }
+
+        // ------------------------------------------------------------------ Parça Sunağı ve demo sonu
+
+        /// <summary>
+        /// Var olan Sığınak sahnesine Parça Sunağı'nı ve demo sonu sekansını ekler (sahne yeniden kurulmaz,
+        /// elle yaptığın değişiklikler korunur). Zaten varsa sadece malzemeleri tamamlar.
+        /// </summary>
+        [MenuItem("Broken Dice/Geliştirici/Sığınak: Parça Sunağını Ekle", priority = 3)]
+        public static void PatchShardAltar()
+        {
+            if (!System.IO.File.Exists(ScenePath))
+            {
+                Debug.LogWarning("[Broken Dice] Sığınak sahnesi yok. Önce Broken Dice > Geliştirici > Sığınak Oluştur.");
+                return;
+            }
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            Scene scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            GameObject altar = GameObject.Find("GodsDieAltar");
+            if (altar == null)
+            {
+                Debug.LogWarning("[Broken Dice] Sığınak sahnesinde GodsDieAltar bulunamadı. Sığınak Oluştur ile sahneyi yeniden kur.");
+                return;
+            }
+            AddShardAltar(altar);
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log("[Broken Dice] Parça Sunağı ve demo sonu sekansı Sığınak'a eklendi.");
+        }
+
+        private static void AddShardAltar(GameObject altar)
+        {
+            ShardAltar shardAltar = altar.GetComponent<ShardAltar>();
+            if (shardAltar == null) shardAltar = altar.AddComponent<ShardAltar>();
+            if (altar.GetComponent<DemoEndSequence>() == null) altar.AddComponent<DemoEndSequence>();
+
+            Material socket = DevArenaBuilder.GetOrCreateMaterial("GB_ParcaYuvasi", new Color(0.22f, 0.2f, 0.24f));
+            Material empty = DevArenaBuilder.GetOrCreateMaterial("GB_ParcaYuvasi_Bos", new Color(0.1f, 0.1f, 0.12f));
+            Material shard = DevArenaBuilder.GetOrCreateMaterial("GB_Parca_Altin", new Color(1f, 0.78f, 0.3f), new Color(1f, 0.7f, 0.2f) * 2.5f);
+
+            SerializedObject so = new SerializedObject(shardAltar);
+            if (so.FindProperty("socketMaterial").objectReferenceValue == null) so.FindProperty("socketMaterial").objectReferenceValue = socket;
+            if (so.FindProperty("emptyMaterial").objectReferenceValue == null) so.FindProperty("emptyMaterial").objectReferenceValue = empty;
+            if (so.FindProperty("shardMaterial").objectReferenceValue == null) so.FindProperty("shardMaterial").objectReferenceValue = shard;
+            if (so.FindProperty("vfxLibrary").objectReferenceValue == null)
+            {
+                string[] guids = AssetDatabase.FindAssets("t:VfxLibrary");
+                if (guids.Length > 0)
+                    so.FindProperty("vfxLibrary").objectReferenceValue = AssetDatabase.LoadAssetAtPath<BrokenDice.VFX.VfxLibrary>(AssetDatabase.GUIDToAssetPath(guids[0]));
+            }
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static void Npc(string id, string displayName, string subtitle, SanctuaryRole role, Vector3 position, Material body, Material accent)

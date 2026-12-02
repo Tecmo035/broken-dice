@@ -155,6 +155,12 @@ namespace BrokenDice.DevTools
                     || (pad.startButton.isPressed && pad.selectButton.wasPressedThisFrame));
         }
 
+        /// <summary>Paneli kapatır (ör. panelden başlatılan bir sahne oynarken).</summary>
+        public void Close()
+        {
+            if (open) SetOpen(false);
+        }
+
         private void SetOpen(bool value)
         {
             open = value;
