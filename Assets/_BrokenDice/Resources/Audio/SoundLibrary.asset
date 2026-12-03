@@ -1,0 +1,76 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4d5ab4dcf260c7743a6b67544a4a6d19, type: 3}
+  m_Name: SoundLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::BrokenDice.Audio.SoundLibrary
+  events:
+  - id: 0
+    sound: {fileID: 11400000, guid: 854a9206038fdf740bf5aa23a1a73cb1, type: 2}
+  - id: 1
+    sound: {fileID: 11400000, guid: afa18849eacda4d46992e48749b967c4, type: 2}
+  - id: 2
+    sound: {fileID: 11400000, guid: 5b5a32057609d9f4e85a654d9f9cec31, type: 2}
+  - id: 3
+    sound: {fileID: 11400000, guid: b0f7eac1f48290246a8a495e68a28624, type: 2}
+  - id: 4
+    sound: {fileID: 11400000, guid: 5f648824447001d4f95453bdfd3601dd, type: 2}
+  - id: 5
+    sound: {fileID: 11400000, guid: d35c89fef61190f40a40a729aeb2aef6, type: 2}
+  - id: 6
+    sound: {fileID: 11400000, guid: 5a41d41891203314b966c86f95930506, type: 2}
+  - id: 7
+    sound: {fileID: 11400000, guid: d7b9056464bca244f8026c81089b2901, type: 2}
+  - id: 8
+    sound: {fileID: 11400000, guid: 8de760ece0d15bb4f8ce6feb054873de, type: 2}
+  - id: 9
+    sound: {fileID: 11400000, guid: 074964592d34ea54981271618c4b1c4a, type: 2}
+  - id: 10
+    sound: {fileID: 11400000, guid: 723eab8f3ea00db42bea83f42aaa566e, type: 2}
+  - id: 11
+    sound: {fileID: 11400000, guid: accc91daafa1a4544853db895e8943ad, type: 2}
+  - id: 12
+    sound: {fileID: 11400000, guid: e851c334029bccb48adfc02c5e2888cc, type: 2}
+  - id: 13
+    sound: {fileID: 11400000, guid: 1c1b734d81921654ab2c9ac504062e03, type: 2}
+  - id: 14
+    sound: {fileID: 11400000, guid: a7c4f3828c68b364aba603df0d7a2fb7, type: 2}
+  - id: 15
+    sound: {fileID: 11400000, guid: f3cf6b9cf3b01c344bd83495b356b2c9, type: 2}
+  - id: 16
+    sound: {fileID: 11400000, guid: 18a1f3d30e530e3449ea8a6b36f4d6a0, type: 2}
+  - id: 17
+    sound: {fileID: 11400000, guid: b5472136752785046b38219ac94b466c, type: 2}
+  - id: 18
+    sound: {fileID: 11400000, guid: 0172f4e6f5d184e45b964d8c00026016, type: 2}
+  - id: 19
+    sound: {fileID: 11400000, guid: c31a6c5beed008447a47ec06d8528acb, type: 2}
+  - id: 20
+    sound: {fileID: 11400000, guid: fd456fabafd799d46b65cce2f119ac40, type: 2}
+  - id: 21
+    sound: {fileID: 11400000, guid: b7caaeaa04d9df3499d39222f0cb9ecb, type: 2}
+  - id: 22
+    sound: {fileID: 11400000, guid: 2bcd2fab0935ea9408aa061839e097a1, type: 2}
+  - id: 23
+    sound: {fileID: 11400000, guid: 007793c7c3a3aa34bac34e122f4df80a, type: 2}
+  - id: 24
+    sound: {fileID: 11400000, guid: 5877dc1acc19a8643a808824f3f0328e, type: 2}
+  menuMusic: {fileID: 11400000, guid: aa6668e55e8bc7e40b67adde552e88c1, type: 2}
+  sanctuaryMusic: {fileID: 11400000, guid: 8b474a4ec0336bc4cbbe17bb1b72b412, type: 2}
+  sanctuaryAmbience: {fileID: 11400000, guid: 54d4bbd2dbb251b4aa0961fe57d5cf65, type: 2}
+  defaultDungeonMusic: {fileID: 11400000, guid: b750e70c90b2bc14580bc5e6a63a9041, type: 2}
+  defaultDungeonAmbience: {fileID: 11400000, guid: b9f441736f2279c439c910ea05378e11, type: 2}
+  bossMusic: {fileID: 11400000, guid: 4431551f54dbc8e4bafd66fc819718dc, type: 2}
+  crossfadeTime: 1.5
+  efektGroup: {fileID: 0}
+  muzikGroup: {fileID: 0}
+  ambiyansGroup: {fileID: 0}
+  arayuzGroup: {fileID: 0}

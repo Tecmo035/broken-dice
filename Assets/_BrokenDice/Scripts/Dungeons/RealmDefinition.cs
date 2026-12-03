@@ -53,6 +53,12 @@ namespace BrokenDice.Dungeons
         [Tooltip("Bu diyarda bulunacak NPC'ler: bölümün rastgele bir ara odası, NPC ile konuşulana kadar kapısı açılmayan güvenli oda olur.")]
         public BrokenDice.Rooms.NpcRescue[] npcRescues;
 
+        [Header("Ses")]
+        [Tooltip("Bu diyarın zindan müziği (boşsa Ses Kütüphanesi'ndeki varsayılan).")]
+        public BrokenDice.Audio.SoundEvent music;
+        [Tooltip("Bu diyarın ambiyansı (boşsa Ses Kütüphanesi'ndeki varsayılan).")]
+        public BrokenDice.Audio.SoundEvent ambience;
+
         [Header("Boss ödülü")]
         [Tooltip("Boss bölümü bitince bu diyarın parçası verilir mi? (Mahzen: hayır, Sahte Peygamber ölmeden geri çekilir.)")]
         public bool bossGivesShard = true;

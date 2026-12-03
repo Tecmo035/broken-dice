@@ -20,8 +20,18 @@ namespace BrokenDice.Core
         }
 
         // Hazır titreşimler (tek yerden ayarlanır)
-        public static void UiMove() => Play(0.05f, 0f, 0.04f);
-        public static void UiConfirm() => Play(0.3f, 0.7f, 0.15f);
+        // Arayüz geri bildirimi tek yerden: titreşim + ses (menü gezinme ve seçim)
+        public static void UiMove()
+        {
+            Play(0.05f, 0f, 0.04f);
+            BrokenDice.Audio.SoundManager.Play(BrokenDice.Audio.SoundId.MenuGezinme);
+        }
+
+        public static void UiConfirm()
+        {
+            Play(0.3f, 0.7f, 0.15f);
+            BrokenDice.Audio.SoundManager.Play(BrokenDice.Audio.SoundId.MenuSecim);
+        }
         public static void UiDenied() => Play(0.6f, 0.2f, 0.18f);
         public static void Throw() => Play(0.08f, 0.04f, 0.05f);
         public static void Hit(bool critical)

@@ -233,6 +233,7 @@ namespace BrokenDice.Dice
             if (die != null) die.NotifyCaught();
             die.Stow();
             Caught?.Invoke(die);
+            BrokenDice.Audio.SoundManager.Play(BrokenDice.Audio.SoundId.Yakalama, transform.position);
             Changed?.Invoke();
         }
 
@@ -271,10 +272,12 @@ namespace BrokenDice.Dice
             Destroy(victim.gameObject);
             SpawnCrackedDie(startPosition, dropPosition, victimFaces);
             DieCracked?.Invoke(startPosition);
+            BrokenDice.Audio.SoundManager.Play(BrokenDice.Audio.SoundId.ZarCatlama, startPosition);
 
             invulnerableTimer = invulnerabilityAfterHit + (Modifiers != null ? Modifiers.InvulnerabilityBonus : 0f);
             BrokenDice.Core.RunStats.DieLost();
             Damaged?.Invoke(info);
+            BrokenDice.Audio.SoundManager.Play(BrokenDice.Audio.SoundId.HasarAlma, transform.position);
 
             if (dice.Count == 0)
             {
@@ -282,6 +285,7 @@ namespace BrokenDice.Dice
                 BrokenDice.Core.Haptics.Death();
                 Changed?.Invoke();
                 Died?.Invoke();
+                BrokenDice.Audio.SoundManager.Play(BrokenDice.Audio.SoundId.Olum, transform.position);
             }
             else
             {
@@ -347,7 +351,11 @@ namespace BrokenDice.Dice
         {
             cracked.Remove(pickup);
             if (!dead && dice.Count < maxDice) CreateDie(pickup.Faces);
-            if (pickup != null) PickupRestored?.Invoke(pickup.transform.position);
+            if (pickup != null)
+            {
+                PickupRestored?.Invoke(pickup.transform.position);
+                BrokenDice.Audio.SoundManager.Play(BrokenDice.Audio.SoundId.CatlakZarToplama, pickup.transform.position);
+            }
             Changed?.Invoke();
         }
 
@@ -362,7 +370,11 @@ namespace BrokenDice.Dice
             {
                 CombatUtility.Explode(pickup.transform.position, 3f, Mathf.RoundToInt(mine), pickup.gameObject, false);
             }
-            if (pickup != null) CrackedPickupExpired?.Invoke(pickup.transform.position);
+            if (pickup != null)
+            {
+                CrackedPickupExpired?.Invoke(pickup.transform.position);
+                BrokenDice.Audio.SoundManager.Play(BrokenDice.Audio.SoundId.CatlakZarKaybolma, pickup.transform.position);
+            }
             Changed?.Invoke();
         }
 

@@ -10,6 +10,10 @@ namespace BrokenDice.UI
         {
             panel.Clear();
             panel.SetTitle("AYARLAR", "Değiştirmek için sol / sağ");
+            panel.AddOption("Genel ses", () => GameSettings.VolumeLabel(GameSettings.MasterStep), d => GameSettings.SetMasterStep(GameSettings.MasterStep + d));
+            panel.AddOption("Müzik", () => GameSettings.VolumeLabel(GameSettings.MusicStep), d => GameSettings.SetMusicStep(GameSettings.MusicStep + d));
+            panel.AddOption("Efektler", () => GameSettings.VolumeLabel(GameSettings.SfxStep), d => GameSettings.SetSfxStep(GameSettings.SfxStep + d));
+            panel.AddOption("Ambiyans", () => GameSettings.VolumeLabel(GameSettings.AmbienceStep), d => GameSettings.SetAmbienceStep(GameSettings.AmbienceStep + d));
             panel.AddOption("Titreşim", () => GameSettings.Vibration ? "Açık" : "Kapalı", _ =>
             {
                 GameSettings.SetVibration(!GameSettings.Vibration);

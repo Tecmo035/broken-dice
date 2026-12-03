@@ -98,6 +98,7 @@ namespace BrokenDice.Core
                     // Lütuflar toplanan Kırıntıyı artırabilir
                     float gain = player.Modifiers != null ? player.Modifiers.CurrencyGainMultiplier : 1f;
                     Currency.Add(Mathf.Max(1, Mathf.RoundToInt(value * gain)));
+                    BrokenDice.Audio.SoundManager.Play(BrokenDice.Audio.SoundId.KirintiToplama, transform.position);
                     Destroy(gameObject);
                 }
             }

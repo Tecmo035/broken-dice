@@ -36,6 +36,8 @@ namespace BrokenDice.UI
         {
             if (instance == null) instance = Build();
             instance.Bind(bossHealth, title, subtitle, phaseThresholds);
+            BrokenDice.Audio.SoundManager.Play(BrokenDice.Audio.SoundId.BossGirisKarti);
+            BrokenDice.Audio.SoundManager.EnterBoss();
         }
 
         /// <summary>Giriş kartını tekrar oynatmadan faz çizgilerini değiştirir (ör. boss 2. faza geçince).</summary>
@@ -47,6 +49,7 @@ namespace BrokenDice.UI
         /// <summary>Boss ölünce bar kısa süre sonra kaybolur.</summary>
         public static void HideSoon(float delay = 1.5f)
         {
+            BrokenDice.Audio.SoundManager.ExitBoss();
             if (instance != null) instance.hideTimer = delay;
         }
 

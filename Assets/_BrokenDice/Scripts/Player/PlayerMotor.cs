@@ -255,6 +255,7 @@ namespace BrokenDice.Player
                 charges--;
                 BrokenDice.Core.Haptics.Dash();
                 Dashed?.Invoke();
+                BrokenDice.Audio.SoundManager.Play(BrokenDice.Audio.SoundId.Dash, transform.position);
             }
         }
 

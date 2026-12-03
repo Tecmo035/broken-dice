@@ -26,6 +26,7 @@ namespace BrokenDice.Enemies
             if (assets == null || assets.telegraphCircle == null) return null;
 
             Telegraph t = Instantiate(assets.telegraphCircle);
+            BrokenDice.Audio.SoundManager.Play(BrokenDice.Audio.SoundId.DusmanUyari, center);
             t.duration = Mathf.Max(0.01f, duration);
             t.SetCircle(center, radius);
             return t;
@@ -38,6 +39,7 @@ namespace BrokenDice.Enemies
             if (assets == null || assets.telegraphLine == null) return null;
 
             Telegraph t = Instantiate(assets.telegraphLine);
+            BrokenDice.Audio.SoundManager.Play(BrokenDice.Audio.SoundId.DusmanUyari, origin);
             t.duration = Mathf.Max(0.01f, duration);
             t.length = length;
             t.transform.localScale = new Vector3(width, 1f, length);

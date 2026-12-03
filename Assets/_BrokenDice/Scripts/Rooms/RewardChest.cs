@@ -75,6 +75,7 @@ namespace BrokenDice.Rooms
         private void Open()
         {
             opened = true;
+            BrokenDice.Audio.SoundManager.Play(BrokenDice.Audio.SoundId.SandikAcma, transform.position);
             RewardGiver.Give(reward, transform.position, currencyOverride);
             onOpened?.Invoke();
         }

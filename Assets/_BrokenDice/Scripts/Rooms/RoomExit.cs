@@ -47,6 +47,7 @@ namespace BrokenDice.Rooms
             Reward = reward;
             onPassed = passed;
             IsOpen = true;
+            BrokenDice.Audio.SoundManager.Play(BrokenDice.Audio.SoundId.KapiAcilma, transform.position);
             used = false;
 
             if (blocker != null) blocker.SetActive(false);

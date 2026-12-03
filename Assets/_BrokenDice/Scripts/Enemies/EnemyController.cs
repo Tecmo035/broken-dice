@@ -819,6 +819,7 @@ namespace BrokenDice.Enemies
             }
 
             Killed?.Invoke(this);
+            BrokenDice.Audio.SoundManager.Play(BrokenDice.Audio.SoundId.DusmanOlum, transform.position);
             if (!IsMinion) RunStats.EnemyKilled();
 
             if (rewardOnDeath) DropCurrency();

@@ -90,6 +90,19 @@ namespace BrokenDice.DevTools
                 GameProgress.DevSetAllNpcsFound(true);
                 SaveSystem.Save();
             });
+            // Ses olayları: kaç kez çaldı, klibi var mı (klipsiz olanları görmek için)
+            view.AddHeader("SES OLAYLARI  (sayı = bu oturumda çalma, KLİPSİZ = asset'e klip takılmamış)");
+            foreach (BrokenDice.Audio.SoundId id in System.Enum.GetValues(typeof(BrokenDice.Audio.SoundId)))
+            {
+                BrokenDice.Audio.SoundId sid = id;
+                view.AddHeader(() =>
+                {
+                    if (!BrokenDice.Audio.SoundManager.Stats.TryGetValue(sid, out BrokenDice.Audio.SoundManager.Stat st)) return "   " + sid + ": henüz çalmadı";
+                    string state = st.missingAsset ? "ASSET YOK" : st.missingClip ? "KLİPSİZ" : "çaldı";
+                    float ago = UnityEngine.Time.unscaledTime - st.lastTime;
+                    return "   " + sid + ": " + st.count + " kez · " + state + (ago < 1f ? "  ◀" : "");
+                });
+            }
             view.AddButton("Sinematik izlenme kaydını sıfırla (hepsi yeniden tam oynar)", () =>
             {
                 BrokenDice.Core.GameProgress.DevClearSeenCinematics();

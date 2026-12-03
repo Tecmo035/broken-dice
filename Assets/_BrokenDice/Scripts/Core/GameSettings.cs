@@ -13,6 +13,13 @@ namespace BrokenDice.Core
         private const string AimAssistKey = "bd_aim_assist";
         private const string ShakeKey = "bd_screen_shake";
         private const string HintsKey = "bd_hints";
+        private const string MasterKey = "bd_vol_master";
+        private const string MusicKey = "bd_vol_music";
+        private const string SfxKey = "bd_vol_sfx";
+        private const string AmbienceKey = "bd_vol_ambience";
+
+        /// <summary>Ses kaydırıcılarının adım sayısı (0–10 → %0–%100).</summary>
+        public const int VolumeSteps = 10;
 
         public static readonly string[] AimAssistLabels = { "Kapalı", "Düşük", "Normal" };
         public static readonly string[] ShakeLabels = { "Kapalı", "%50", "%100" };
@@ -33,6 +40,28 @@ namespace BrokenDice.Core
 
         public static event Action Changed;
 
+        // Ses düzeyleri (adım: 0–10)
+        public static int MasterStep { get; private set; } = 10;
+        public static int MusicStep { get; private set; } = 8;
+        public static int SfxStep { get; private set; } = 10;
+        public static int AmbienceStep { get; private set; } = 8;
+
+        public static float MasterVolume => MasterStep / (float)VolumeSteps;
+        public static float MusicVolume => MusicStep / (float)VolumeSteps;
+        public static float SfxVolume => SfxStep / (float)VolumeSteps;
+        public static float AmbienceVolume => AmbienceStep / (float)VolumeSteps;
+
+        /// <summary>Ses kaydırıcısının ekrandaki hâli: ■■■■■□□□□□ %50</summary>
+        public static string VolumeLabel(int step)
+        {
+            return new string('■', step) + new string('□', VolumeSteps - step) + "  %" + step * 10;
+        }
+
+        public static void SetMasterStep(int value) { MasterStep = Mathf.Clamp(value, 0, VolumeSteps); Save(); }
+        public static void SetMusicStep(int value) { MusicStep = Mathf.Clamp(value, 0, VolumeSteps); Save(); }
+        public static void SetSfxStep(int value) { SfxStep = Mathf.Clamp(value, 0, VolumeSteps); Save(); }
+        public static void SetAmbienceStep(int value) { AmbienceStep = Mathf.Clamp(value, 0, VolumeSteps); Save(); }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Load()
         {
@@ -40,6 +69,10 @@ namespace BrokenDice.Core
             AimAssist = Mathf.Clamp(PlayerPrefs.GetInt(AimAssistKey, 2), 0, 2);
             ScreenShake = Mathf.Clamp(PlayerPrefs.GetInt(ShakeKey, 2), 0, 2);
             ShowHints = PlayerPrefs.GetInt(HintsKey, 1) == 1;
+            MasterStep = Mathf.Clamp(PlayerPrefs.GetInt(MasterKey, 10), 0, VolumeSteps);
+            MusicStep = Mathf.Clamp(PlayerPrefs.GetInt(MusicKey, 8), 0, VolumeSteps);
+            SfxStep = Mathf.Clamp(PlayerPrefs.GetInt(SfxKey, 10), 0, VolumeSteps);
+            AmbienceStep = Mathf.Clamp(PlayerPrefs.GetInt(AmbienceKey, 8), 0, VolumeSteps);
             Apply();
         }
 
@@ -54,6 +87,10 @@ namespace BrokenDice.Core
             PlayerPrefs.SetInt(AimAssistKey, AimAssist);
             PlayerPrefs.SetInt(ShakeKey, ScreenShake);
             PlayerPrefs.SetInt(HintsKey, ShowHints ? 1 : 0);
+            PlayerPrefs.SetInt(MasterKey, MasterStep);
+            PlayerPrefs.SetInt(MusicKey, MusicStep);
+            PlayerPrefs.SetInt(SfxKey, SfxStep);
+            PlayerPrefs.SetInt(AmbienceKey, AmbienceStep);
             PlayerPrefs.Save();
             Apply();
             Changed?.Invoke();

@@ -284,6 +284,8 @@ namespace BrokenDice.Dice
             gameObject.SetActive(true);
             BrokenDice.Core.Haptics.Throw();
             Launched?.Invoke(impact);
+            BrokenDice.Audio.SoundManager.Play(BrokenDice.Audio.SoundId.ZarAtma, transform.position);
+            BrokenDice.Audio.SoundManager.Play(BrokenDice.Audio.SoundId.ZarUcus, transform.position);
         }
 
         /// <summary>
@@ -503,6 +505,8 @@ namespace BrokenDice.Dice
             currentSpinDuration = timer;
             State = DieState.Spinning;
             Impacted?.Invoke(transform.position, true);
+            BrokenDice.Audio.SoundManager.Play(BrokenDice.Audio.SoundId.DusmanaCarpma, transform.position);
+            BrokenDice.Audio.SoundManager.Play(BrokenDice.Audio.SoundId.ZarDonme, transform.position);
         }
 
         /// <summary>
@@ -592,6 +596,7 @@ namespace BrokenDice.Dice
             currentSpinDuration = timer;
             State = DieState.Spinning;
             Impacted?.Invoke(transform.position, false);
+            BrokenDice.Audio.SoundManager.Play(BrokenDice.Audio.SoundId.ZarDonme, transform.position);
         }
 
         private void UpdateSpin(float dt)
@@ -734,6 +739,8 @@ namespace BrokenDice.Dice
         private void NotifyComboTriggered(DiceComboType comboType, Vector3 center, List<ThrownDie> group, List<int> rolls)
         {
             AnyComboTriggered?.Invoke(comboType);
+            BrokenDice.Audio.SoundManager.Play(comboType == DiceComboType.Triple ? BrokenDice.Audio.SoundId.KomboUclu
+                : comboType == DiceComboType.Straight ? BrokenDice.Audio.SoundId.KomboSeri : BrokenDice.Audio.SoundId.KomboCift, center);
             if (ComboTriggered == null) return;
 
             comboEventPositions.Clear();
@@ -880,6 +887,7 @@ namespace BrokenDice.Dice
                 }
 
                 Resolved?.Invoke(LastRoll, faces, critical, transform.position);
+                BrokenDice.Audio.SoundManager.Play(critical ? BrokenDice.Audio.SoundId.Kritik : BrokenDice.Audio.SoundId.Sonuc, transform.position);
 
                 // Zarı tutan düşman: zar tutulurken gelen rakam kameraya dönük kalır
                 IDieHoldHandler holder = targetTransform.GetComponent<IDieHoldHandler>();
@@ -895,6 +903,7 @@ namespace BrokenDice.Dice
             else
             {
                 Resolved?.Invoke(LastRoll, faces, false, transform.position);
+                BrokenDice.Audio.SoundManager.Play(BrokenDice.Audio.SoundId.Sonuc, transform.position);
             }
 
             // Sonuç kameraya dönüp kısa süre gösterildikten sonra sekme ya da dönüş başlar
@@ -1348,6 +1357,7 @@ namespace BrokenDice.Dice
             SetFlame(false);
             State = DieState.Returning;
             ReturnStarted?.Invoke();
+            BrokenDice.Audio.SoundManager.Play(BrokenDice.Audio.SoundId.GeriCagirma, transform.position);
         }
 
         /// <summary>
