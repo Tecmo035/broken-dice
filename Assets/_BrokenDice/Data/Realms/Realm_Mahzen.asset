@@ -60,7 +60,9 @@ MonoBehaviour:
     joinedMessage: "T\xDCCCAR SI\u011EINA\u011EA KATILDI"
     dialogue: {fileID: 11400000, guid: 5aedd78b3421b214e9e394947f8ba1bd, type: 2}
     bodyMaterial: {fileID: 2100000, guid: 454c9f2048eeaf946be84171f1716a25, type: 2}
-    visualPrefab: {fileID: 0}
+    visualPrefab: {fileID: 919132149155446097, guid: d9fecfaa1d604003a71c857cd29b75ce, type: 3}
+  music: {fileID: 0}
+  ambience: {fileID: 0}
   bossGivesShard: 0
   facePower: {fileID: 0}
   dungeons:
