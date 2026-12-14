@@ -100,7 +100,7 @@ namespace BrokenDice.DevTools
                     if (!BrokenDice.Audio.SoundManager.Stats.TryGetValue(sid, out BrokenDice.Audio.SoundManager.Stat st)) return "   " + sid + ": henüz çalmadı";
                     string state = st.missingAsset ? "ASSET YOK" : st.missingClip ? "KLİPSİZ" : "çaldı";
                     float ago = UnityEngine.Time.unscaledTime - st.lastTime;
-                    return "   " + sid + ": " + st.count + " kez · " + state + (ago < 1f ? "  ◀" : "");
+                    return "   " + sid + ": " + st.count + " kez · " + state + (ago < 1f ? "  <" : "");
                 });
             }
             view.AddButton("Sinematik izlenme kaydını sıfırla (hepsi yeniden tam oynar)", () =>

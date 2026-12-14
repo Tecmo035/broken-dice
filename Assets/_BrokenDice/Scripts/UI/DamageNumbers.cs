@@ -64,6 +64,7 @@ namespace BrokenDice.UI
         private readonly List<RecentSpawn> recentSpawns = new List<RecentSpawn>(16);
         private Canvas sortingCanvas;
         private bool nextSideRight = true;
+        private bool started;
 
         public RectTransform Rect { get; private set; }
 
@@ -72,18 +73,21 @@ namespace BrokenDice.UI
             instance = this;
             Rect = (RectTransform)transform;
             recentSpawns.Clear();
-            ConfigureSorting();
             for (int i = 0; i < prewarm; i++) Release(Create());
+        }
+
+        // Sıralama Awake/OnValidate yerine Start'ta kurulur: o sırada Canvas eklemek ya da
+        // hiyerarşiyi değiştirmek "SendMessage cannot be called during Awake" uyarısı veriyordu.
+        private void Start()
+        {
+            started = true;
+            ConfigureSorting();
         }
 
         private void OnEnable()
         {
-            ConfigureSorting();
-        }
-
-        private void OnValidate()
-        {
-            if (Application.isPlaying) ConfigureSorting();
+            // İlk etkinleşme Awake ile aynı karede gelir; onu Start karşılar
+            if (started) ConfigureSorting();
         }
 
         private void OnDestroy()
