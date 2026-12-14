@@ -294,6 +294,7 @@ namespace BrokenDice.Sanctuary
             s.shard.position = end;
             if (s.glow != null) s.glow.transform.localPosition = new Vector3(0f, shardHeight + 0.3f, 0f);
             SetFilled(s, true);
+            BrokenDice.Audio.SoundManager.Play(BrokenDice.Audio.SoundId.ParcaYerlesme, end);
 
             // Parlama: efekt + ışık patlaması + kamera sarsıntısı + titreşim
             if (vfxLibrary != null) VfxPool.Instance.Spawn(vfxLibrary, VfxType.ResolveCritical, end, Quaternion.identity);

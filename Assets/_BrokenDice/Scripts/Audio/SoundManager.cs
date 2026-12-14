@@ -98,6 +98,8 @@ namespace BrokenDice.Audio
         /// <summary>Kütüphanedeki olayı çalar (yoksa ya da klipsizse sessizce geçer).</summary>
         public static void Play(SoundId id, Vector3? position = null)
         {
+            // Editörde (testler, editör araçları) ses yöneticisi kurulmaz
+            if (!Application.isPlaying) return;
             SoundManager m = EnsureInstance();
             SoundEvent s = m.library != null ? m.library.Get(id) : null;
             if (!Stats.TryGetValue(id, out Stat stat)) Stats[id] = stat = new Stat();
@@ -111,7 +113,7 @@ namespace BrokenDice.Audio
         /// <summary>Verilen olayı çalar (yoksa ya da klipsizse sessizce geçer).</summary>
         public static void Play(SoundEvent sound, Vector3? position)
         {
-            if (sound == null) return;
+            if (sound == null || !Application.isPlaying) return;
             EnsureInstance().PlayInternal(sound, position);
         }
 

@@ -172,6 +172,7 @@ namespace BrokenDice.Enemies
             controller.CancelTelegraphs();
             phase = newPhase;
             CinematicPlayer.Play(CinematicIds.FazCadi, new CinematicCast(transform).Actor("Boss", transform), null);
+            BrokenDice.Audio.SoundManager.Play(BrokenDice.Audio.SoundId.BossFazGecis, transform.position);
 
             Vector3 textPos = transform.position + Vector3.up * 4f;
             if (IsometricCameraRig.Main != null) IsometricCameraRig.Main.Shake(0.5f, 0.4f);

@@ -291,6 +291,7 @@ namespace BrokenDice.Enemies
             // Faz geçişi sinematiği: oyun durur, can barı sinematik boyunca gerçek zamanla dolar
             CinematicPlayer.Play(CinematicIds.FazPeygamber, new CinematicCast(transform).Actor("Boss", transform), null);
             if (IsometricCameraRig.Main != null) IsometricCameraRig.Main.Shake(0.6f, 0.5f);
+            BrokenDice.Audio.SoundManager.Play(BrokenDice.Audio.SoundId.BossFazGecis, transform.position);
             if (!CinematicPlayer.IsPlaying) SlowMotion.Play(0.3f, 0.4f);
             RingPulse.Spawn(transform.position, 6f, gold, 0.8f, 0.35f);
             DamageNumbers.Show(transform.position + Vector3.up * 4.2f, phaseTwoText, UITextKey.EliteLabel, 2.2f, 40f);

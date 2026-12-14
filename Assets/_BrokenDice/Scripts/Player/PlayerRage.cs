@@ -166,6 +166,7 @@ namespace BrokenDice.Player
                 // Dolunca küçük haber: halka ve titreşim
                 RingPulse.Spawn(transform.position, 1.4f, gold, 0.3f, 0.1f);
                 BrokenDice.Core.Haptics.Play(0.15f, 0.3f, 0.1f);
+                BrokenDice.Audio.SoundManager.Play(BrokenDice.Audio.SoundId.OfkeDolu, transform.position);
             }
         }
 
@@ -214,6 +215,7 @@ namespace BrokenDice.Player
             RingPulse.Spawn(transform.position + Vector3.up * 0.1f, 4f, gold, 0.5f, 0.25f);
             if (BrokenDice.VFX.ScreenFlashOverlay.Instance != null) BrokenDice.VFX.ScreenFlashOverlay.Instance.Flash(gold, 0.35f, 0.2f, 1f);
             BrokenDice.UI.DamageNumbers.Show(transform.position + Vector3.up * 3f, activationText, BrokenDice.UI.UITextKey.DamageCritical, 2f, 70f);
+            BrokenDice.Audio.SoundManager.Play(BrokenDice.Audio.SoundId.UltiAktif, transform.position);
 
             Activated?.Invoke();
             return true;

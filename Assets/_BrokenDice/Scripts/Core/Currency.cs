@@ -29,6 +29,8 @@ namespace BrokenDice.Core
             if (value <= 0 || Amount < value) return false;
             Amount -= value;
             Changed?.Invoke(Amount, -value);
+            // Kırıntı harcandı: Sığınak alışverişlerinin tek ortak noktası
+            BrokenDice.Audio.SoundManager.Play(BrokenDice.Audio.SoundId.SatinAlma);
             return true;
         }
 

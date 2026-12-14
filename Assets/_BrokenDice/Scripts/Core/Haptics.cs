@@ -32,7 +32,11 @@ namespace BrokenDice.Core
             Play(0.3f, 0.7f, 0.15f);
             BrokenDice.Audio.SoundManager.Play(BrokenDice.Audio.SoundId.MenuSecim);
         }
-        public static void UiDenied() => Play(0.6f, 0.2f, 0.18f);
+        public static void UiDenied()
+        {
+            Play(0.6f, 0.2f, 0.18f);
+            BrokenDice.Audio.SoundManager.Play(BrokenDice.Audio.SoundId.Reddedildi);
+        }
         public static void Throw() => Play(0.08f, 0.04f, 0.05f);
         public static void Hit(bool critical)
         {

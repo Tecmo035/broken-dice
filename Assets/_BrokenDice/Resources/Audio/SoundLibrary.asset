@@ -63,6 +63,22 @@ MonoBehaviour:
     sound: {fileID: 11400000, guid: 007793c7c3a3aa34bac34e122f4df80a, type: 2}
   - id: 24
     sound: {fileID: 11400000, guid: 5877dc1acc19a8643a808824f3f0328e, type: 2}
+  - id: 25
+    sound: {fileID: 11400000, guid: dba7fb0a24840dc4c956476bfc6d87e4, type: 2}
+  - id: 26
+    sound: {fileID: 11400000, guid: 9eb8f323af627a240b00b35cd810cf1d, type: 2}
+  - id: 27
+    sound: {fileID: 11400000, guid: ec216f570f7e07444a0a700427c7615a, type: 2}
+  - id: 28
+    sound: {fileID: 11400000, guid: 7c370122932af8b4dbf9d19393e97d81, type: 2}
+  - id: 29
+    sound: {fileID: 11400000, guid: e1e7574fae2ca7343b22628a8997cc07, type: 2}
+  - id: 30
+    sound: {fileID: 11400000, guid: 25f9b8ef703dd6e44b8157b3545759a3, type: 2}
+  - id: 31
+    sound: {fileID: 11400000, guid: 8c42be42745e91e448eef32ed19fe2dc, type: 2}
+  - id: 32
+    sound: {fileID: 11400000, guid: 6e8c18ccea5943747b0368e39f282acc, type: 2}
   menuMusic: {fileID: 11400000, guid: aa6668e55e8bc7e40b67adde552e88c1, type: 2}
   sanctuaryMusic: {fileID: 11400000, guid: 8b474a4ec0336bc4cbbe17bb1b72b412, type: 2}
   sanctuaryAmbience: {fileID: 11400000, guid: 54d4bbd2dbb251b4aa0961fe57d5cf65, type: 2}

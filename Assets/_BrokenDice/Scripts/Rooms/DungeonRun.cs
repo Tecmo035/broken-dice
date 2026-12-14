@@ -297,6 +297,7 @@ namespace BrokenDice.Rooms
             // Geliştirici koşusunda da yazılır (test kolaylığı); F1 > BÖLÜM > NPC kilitlerini sıfırla ile geri alınır
             if (GameProgress.MarkNpcFound(activeRescue.npcId)) SaveSystem.Save();
             NewDieBanner.Show(activeRescue.joinedMessage);
+            BrokenDice.Audio.SoundManager.Play(BrokenDice.Audio.SoundId.NpcKatildi);
             if (CurrentRoom != null) OpenExits(CurrentRoom);
         }
 

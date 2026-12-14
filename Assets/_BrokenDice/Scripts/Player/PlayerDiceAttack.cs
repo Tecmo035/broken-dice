@@ -174,6 +174,7 @@ namespace BrokenDice.Player
                     BrokenDice.Core.Haptics.Play(0.25f + 0.1f * thrown, 0.4f + 0.15f * thrown, 0.12f);
                     if (BrokenDice.CameraSystem.IsometricCameraRig.Main != null)
                         BrokenDice.CameraSystem.IsometricCameraRig.Main.Shake(0.12f + 0.08f * thrown, 0.12f);
+                    BrokenDice.Audio.SoundManager.Play(BrokenDice.Audio.SoundId.AgirAtis, transform.position);
                     HeavyThrown?.Invoke(thrown);
                 }
             }

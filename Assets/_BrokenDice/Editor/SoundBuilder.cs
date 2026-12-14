@@ -33,7 +33,8 @@ namespace BrokenDice.EditorTools
             int created = 0;
             foreach (SoundId id in Enum.GetValues(typeof(SoundId)))
             {
-                bool ui = id == SoundId.MenuGezinme || id == SoundId.MenuSecim || id == SoundId.BossGirisKarti;
+                bool ui = id == SoundId.MenuGezinme || id == SoundId.MenuSecim || id == SoundId.BossGirisKarti
+                          || id == SoundId.NpcKatildi || id == SoundId.SatinAlma || id == SoundId.Reddedildi;
                 // Sık çalan sesler (uyarı, dönme, uçuş) aynı anda az sayıda çalsın
                 int max = id == SoundId.DusmanUyari || id == SoundId.ZarDonme || id == SoundId.ZarUcus ? 3 : 4;
                 SoundEvent e = Ensure(EventDir + "/Ses_" + id + ".asset", ui ? SoundBus.Arayuz : SoundBus.Efekt, !ui, false, ui ? 2 : max, ref created);

@@ -32,7 +32,16 @@ namespace BrokenDice.Audio
         KapiAcilma,
         MenuGezinme,
         MenuSecim,
-        BossGirisKarti
+        BossGirisKarti,
+        // Yeni olaylar hep sona eklenir: kütüphanedeki kayıtlar sayı olarak saklanıyor
+        AgirAtis,       // ağır saldırı bırakıldı (1-3 zar)
+        OfkeDolu,       // öfke barı doldu
+        UltiAktif,      // ulti açıldı
+        BossFazGecis,   // boss 2. faza geçti
+        NpcKatildi,     // kurtarılan NPC Sığınak'a katıldı
+        ParcaYerlesme,  // parça sunaktaki yuvasına oturdu
+        SatinAlma,      // Kırıntı harcandı (Sığınak alışverişi)
+        Reddedildi      // yapılamayan işlem (yetersiz Kırıntı, kilitli kart)
     }
 
     /// <summary>
