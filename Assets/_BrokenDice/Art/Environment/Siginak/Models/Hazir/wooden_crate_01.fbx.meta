@@ -87,6 +87,26 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: BD_Zar_Altin
+    second: {fileID: 2100000, guid: 0a3ff54c7cac54946b223e6856984c61, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BD_Zar_Catlak
+    second: {fileID: 2100000, guid: 6a5b0ffbe9d2d9c4ab7a011d62ac0ee8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BD_Zar_Nokta
+    second: {fileID: 2100000, guid: 2e753e28c8fdf2149af3d5f9a4bf2447, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BD_Zar_Run
+    second: {fileID: 2100000, guid: 1a4ae06f27ac7dc47b7f65b73adaaafb, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: BD_Zemin_Acik
     second: {fileID: 2100000, guid: e87d013eda936374a8152e50f97875fd, type: 2}
   - first:

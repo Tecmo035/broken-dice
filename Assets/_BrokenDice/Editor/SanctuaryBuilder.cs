@@ -9,6 +9,8 @@ using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -87,6 +89,7 @@ namespace BrokenDice.EditorTools
                 rigSo.FindProperty("orthographicSize").floatValue = SanctuaryOrthoSize;
                 rigSo.ApplyModifiedPropertiesWithoutUndo();
             }
+            if (KitAvailable) SanctuaryLighting();
             PrefabUtility.InstantiatePrefab(uiPrefab);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -481,12 +484,13 @@ namespace BrokenDice.EditorTools
             SetBool(spin, "faceCamera", false);
             SetVector(spin, "spin", new Vector3(10f, 22f, 6f));
             SetFloat(spin, "bobAmount", 0.2f);
+            if (KitAvailable) HolyDieEffects(root, center);
 
             // Tanrının Zarı: Yüz Gücü seçimi (kaideye yaklaşıp etkileşim)
             GameObject altar = new GameObject("GodsDieAltar");
             altar.transform.SetParent(root, false);
             altar.transform.localPosition = center;
-            Label(altar.transform, "TANRISAL ZAR", "Yüz Güçleri · Parça Sunağı", 4.6f);
+            Label(altar.transform, "TANRISAL ZAR", "Yüz Güçleri · Parça Sunağı", KitAvailable ? 5.6f : 4.6f);
             SanctuaryNpc npc = altar.AddComponent<SanctuaryNpc>();
             SerializedObject so = new SerializedObject(npc);
             so.FindProperty("displayName").stringValue = "Tanrısal Zar";
@@ -752,6 +756,96 @@ namespace BrokenDice.EditorTools
             GameObject hammer = Kit("Hazir/cross_pein_hammer", new Vector3(-0.35f, 1.07f, -0.12f), 0f, root);
             if (hammer != null) hammer.transform.localRotation = Quaternion.Euler(0f, 70f, 0f) * Quaternion.Euler(90f, 0f, 0f);
             Kit("Hazir/wooden_bucket_01", new Vector3(-0.95f, 0f, -0.55f), 30f, root);
+
+            // Yeni dövülmüş demirin kızıllığı: alçak turuncu ışık ve yükselen korlar
+            Light heat = SiginakEfektleri.PointLight("OrsIsigi", root, new Vector3(0f, 1.35f, 0f), new Color(1f, 0.45f, 0.18f), 3.5f, 1.6f);
+            LightFlicker flicker = heat.gameObject.AddComponent<LightFlicker>();
+            SetFloat(flicker, "flickerAmount", 0.25f);
+            SetFloat(flicker, "flickerSpeed", 9f);
+            Material emberMat = SiginakEfektleri.HdrParticleMaterial("Mat_Ors_Kor", "Mat_Vfx_SoftAdditive", new Color(1f, 0.42f, 0.12f), 5f);
+            ParticleSystem embers = SiginakEfektleri.Loop("Korlar", root, new Vector3(0f, 1.1f, 0f), emberMat, 3f, new Vector2(0.8f, 1.6f),
+                new Vector2(0.2f, 0.5f), new Vector2(0.03f, 0.06f), Color.white, 20);
+            SiginakEfektleri.Sphere(embers, 0.3f);
+            SiginakEfektleri.FadeInOut(embers);
+            SiginakEfektleri.Drift(embers, 0.6f, 0f);
+            SiginakEfektleri.Noise(embers, 0.3f, 1f);
+        }
+
+        /// <summary>
+        /// Kutsal zarın büyüsü: zarla aynı süzülen iki dönen rün halkası, ışık halesi, altın tozlar,
+        /// çatlaktan sıçrayan kıvılcımlar, kaideden yükselen mavi huzme ve nabız gibi atan ışıklar.
+        /// </summary>
+        private static void HolyDieEffects(Transform root, Vector3 center)
+        {
+            Vector3 dieCenter = center + new Vector3(0f, 2.8f, 0f);
+            Transform fx = new GameObject("KutsalZarEfekt").transform;
+            fx.SetParent(root, false);
+            fx.localPosition = dieCenter;
+
+            // Halkalar zarla aynı ritimde süzülür (aynı süzülme miktarı ve hızı), böylece zara değmez
+            Transform rings = new GameObject("Halkalar").transform;
+            rings.SetParent(fx, false);
+            Billboard bob = rings.gameObject.AddComponent<Billboard>();
+            SetBool(bob, "faceCamera", false);
+            SetFloat(bob, "bobAmount", 0.2f);
+            Ring("Esyalar/Kutsal_Zar_Halka_A", rings, new Vector3(18f, 0f, 12f), new Vector3(0f, 28f, 0f));
+            Ring("Esyalar/Kutsal_Zar_Halka_B", rings, new Vector3(-24f, 40f, -14f), new Vector3(0f, -19f, 0f));
+
+            Color gold = new Color(1f, 0.78f, 0.38f);
+            Color goldWhite = new Color(1f, 0.9f, 0.65f);
+            Color blue = new Color(0.35f, 0.55f, 1f);
+
+            // Arkadaki yumuşak hale
+            Material haloMat = SiginakEfektleri.HdrParticleMaterial("Mat_Zar_Hale", "Mat_Vfx_SoftAdditive", gold, 1.2f);
+            ParticleSystem halo = SiginakEfektleri.Loop("Hale", fx, Vector3.zero, haloMat, 1.2f, new Vector2(3.5f, 3.5f),
+                Vector2.zero, new Vector2(4.4f, 4.8f), new Color(1f, 1f, 1f, 0.1f), 6, ParticleSystemSimulationSpace.Local);
+            SiginakEfektleri.FadeInOut(halo);
+            SiginakEfektleri.SizeOverLife(halo, 0.92f, 1.08f);
+
+            // Çevrede süzülüp dolanan altın tozlar
+            Material moteMat = SiginakEfektleri.HdrParticleMaterial("Mat_Zar_Toz", "Mat_Vfx_SoftAdditive", gold, 4f);
+            ParticleSystem motes = SiginakEfektleri.Loop("AltinToz", fx, Vector3.zero, moteMat, 16f, new Vector2(3f, 5f),
+                new Vector2(0.02f, 0.12f), new Vector2(0.07f, 0.16f), Color.white, 120);
+            SiginakEfektleri.Sphere(motes, 2.1f, 0.5f);
+            SiginakEfektleri.FadeInOut(motes);
+            SiginakEfektleri.Drift(motes, 0.22f, 0.45f);
+            SiginakEfektleri.Noise(motes, 0.15f, 0.6f);
+
+            // Çatlaktan sıçrayan kıvılcımlar
+            Material sparkMat = SiginakEfektleri.HdrParticleMaterial("Mat_Zar_Kivilcim", "Mat_Vfx_SparkAdditive", goldWhite, 5f);
+            ParticleSystem sparks = SiginakEfektleri.Loop("Kivilcim", fx, Vector3.zero, sparkMat, 5f, new Vector2(0.4f, 0.8f),
+                new Vector2(0.6f, 1.4f), new Vector2(0.05f, 0.1f), Color.white, 30);
+            SiginakEfektleri.Sphere(sparks, 0.85f, 0.1f);
+            SiginakEfektleri.FadeInOut(sparks);
+            SiginakEfektleri.SizeOverLife(sparks, 1f, 0.2f);
+            SiginakEfektleri.Stretch(sparks, 1.5f, 0.12f);
+
+            // Kaideden zara yükselen mavi huzme
+            Material beamMat = SiginakEfektleri.HdrParticleMaterial("Mat_Zar_Huzme", "Mat_Vfx_BeamAdditive", blue, 2f);
+            ParticleSystem beam = SiginakEfektleri.Loop("Huzme", fx, new Vector3(0f, -0.4f, 0f), beamMat, 0.5f, new Vector2(4f, 4f),
+                Vector2.zero, Vector2.one, new Color(1f, 1f, 1f, 0.35f), 4, ParticleSystemSimulationSpace.Local);
+            SiginakEfektleri.VerticalBeam(beam, 1.5f, 3.4f);
+            SiginakEfektleri.FadeInOut(beam);
+
+            // Işıklar: zardan sıcak altın nabız, kaidede soğuk mavi
+            Light dieLight = SiginakEfektleri.PointLight("ZarIsigi", fx, Vector3.zero, new Color(1f, 0.78f, 0.45f), 9f, 3.5f);
+            LightFlicker pulse = dieLight.gameObject.AddComponent<LightFlicker>();
+            SetFloat(pulse, "pulseAmount", 0.18f);
+            SetFloat(pulse, "pulseSpeed", 0.35f);
+            SiginakEfektleri.PointLight("SunakIsigi", fx, new Vector3(0f, -1.5f, 0f), blue, 4f, 2f);
+        }
+
+        /// <summary>Eğik eksende kendi çevresinde dönen rün halkası.</summary>
+        private static void Ring(string model, Transform parent, Vector3 tilt, Vector3 spin)
+        {
+            Transform axis = new GameObject(model.Substring(model.LastIndexOf('/') + 1)).transform;
+            axis.SetParent(parent, false);
+            axis.localRotation = Quaternion.Euler(tilt);
+            GameObject ring = Kit(model, Vector3.zero, 0f, axis);
+            if (ring == null) return;
+            Billboard turn = ring.AddComponent<Billboard>();
+            SetBool(turn, "faceCamera", false);
+            SetVector(turn, "spin", spin);
         }
 
         /// <summary>Tüccarın önündeki tezgâh: görünmez çarpışma kutusu + model (set yoksa ahşap kutu).</summary>
@@ -772,19 +866,25 @@ namespace BrokenDice.EditorTools
             if (!KitAvailable) return;
             Transform root = new GameObject("Dekor").transform;
             root.SetParent(kitRoot, false);
-            void Put(string model, float col, float row, float yaw, bool solid = true)
+            GameObject Put(string model, float col, float row, float yaw, bool solid = true)
             {
                 GameObject go = Kit("Hazir/" + model, Grid(col, row), yaw, root);
-                if (go == null) return;
+                if (go == null) return null;
                 go.transform.localScale = Vector3.one * DecorScale;
-                if (!solid) return;
+                if (!solid) return go;
                 Bounds b = new Bounds(go.transform.position, Vector3.zero);
                 foreach (Renderer r in go.GetComponentsInChildren<Renderer>()) b.Encapsulate(r.bounds);
                 BoxCollider c = go.AddComponent<BoxCollider>();
                 c.center = go.transform.InverseTransformPoint(b.center);
                 c.size = Quaternion.Inverse(go.transform.rotation) * b.size;
                 c.size = new Vector3(Mathf.Abs(c.size.x), Mathf.Abs(c.size.y), Mathf.Abs(c.size.z));
+                return go;
             }
+            // Fener: içinde titreyen alev ışığı; şamdan: küçük mum ışığı
+            void Lantern(float col, float row, float yaw) =>
+                FlameLight(Put("wooden_lantern_01", col, row, yaw, false), 0.42f, 5.5f, 2.4f, 0.55f);
+            void Candle(float col, float row) =>
+                FlameLight(Put("wooden_candlestick", col, row, 0f, false), 0.47f, 3f, 1.2f, 0.3f);
             // Tüccar köşesi
             Put("treasure_chest", 22.5f, 23.0f, 8f);
             Put("wooden_crate_01", 20.9f, 22.7f, 0f);
@@ -798,19 +898,62 @@ namespace BrokenDice.EditorTools
             // Zar Ustası köşesi
             Put("wine_barrel_01", 45.9f, 1.1f, 40f);
             Put("wooden_crate_01", 43.9f, 0.8f, 5f);
+            Lantern(26.2f, 21.8f, 10f);
+            Lantern(22.7f, 0.8f, 30f);
             // Zindan kapısının iki yanında fenerler
-            Put("wooden_lantern_01", 45.4f, 10.3f, 20f, false);
-            Put("wooden_lantern_01", 45.4f, 15.7f, -15f, false);
+            Lantern(45.4f, 10.3f, 20f);
+            Lantern(45.4f, 15.7f, -15f);
             // Kostüm odası
             Put("wicker_basket_01", 10.8f, 19.2f, 10f);
             Put("wooden_stool_02", 12.1f, 19.3f, 60f);
-            Put("wooden_lantern_01", 19.3f, 12.8f, 0f, false);
-            Put("wooden_candlestick", 13.6f, 19.5f, 0f, false);
-            Put("wooden_candlestick", 16.4f, 19.5f, 0f, false);
+            Lantern(19.3f, 12.8f, 0f);
+            Candle(13.6f, 19.5f);
+            Candle(16.4f, 19.5f);
             // Kilitli niş
-            Put("wooden_candlestick", 5.6f, 5.6f, 0f, false);
-            Put("wooden_candlestick", 10.4f, 5.6f, 0f, false);
-            Put("wooden_lantern_01", 6.0f, 7.3f, 0f, false);
+            Candle(5.6f, 5.6f);
+            Candle(10.4f, 5.6f);
+            Lantern(6.0f, 7.3f, 0f);
+        }
+
+        /// <summary>Fener/şamdan alevi: titreyen sıcak ışık ve içte yumuşak parıltı.</summary>
+        private static void FlameLight(GameObject holder, float height, float range, float intensity, float glowSize)
+        {
+            if (holder == null) return;
+            Vector3 local = new Vector3(0f, height, 0f);
+            Light light = SiginakEfektleri.PointLight("AlevIsigi", holder.transform, local, new Color(1f, 0.6f, 0.28f), range, intensity);
+            LightFlicker flicker = light.gameObject.AddComponent<LightFlicker>();
+            SetFloat(flicker, "pulseAmount", 0.04f);
+            SetFloat(flicker, "pulseSpeed", 0.3f);
+            SetFloat(flicker, "flickerAmount", 0.14f);
+            SetFloat(flicker, "flickerSpeed", 6f);
+            Material glowMat = SiginakEfektleri.HdrParticleMaterial("Mat_Alev_Parilti", "Mat_Vfx_SoftAdditive", new Color(1f, 0.55f, 0.22f), 3f);
+            ParticleSystem glow = SiginakEfektleri.Loop("AlevParilti", holder.transform, local, glowMat, 2f, new Vector2(1.2f, 1.2f),
+                Vector2.zero, new Vector2(glowSize, glowSize * 1.1f), new Color(1f, 1f, 1f, 0.75f), 4, ParticleSystemSimulationSpace.Local);
+            SiginakEfektleri.FadeInOut(glow);
+        }
+
+        /// <summary>
+        /// Mahzen ışıklandırması: kısık soğuk ana ışık, üç tonlu koyu ortam ışığı, sahne geneli post-process
+        /// (bloom ışıyan yüzeyleri parlatır). Sıcak ışık havuzlarını fenerler, zar ve örs verir.
+        /// </summary>
+        private static void SanctuaryLighting()
+        {
+            SiginakEfektleri.CellarAmbient();
+            foreach (Light l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
+            {
+                if (l.type != LightType.Directional) continue;
+                l.intensity = 0.95f;
+                l.color = new Color(0.9f, 0.92f, 1f);
+                l.shadowStrength = 0.85f;
+            }
+
+            GameObject volumeGo = new GameObject("PostProcess");
+            Volume volume = volumeGo.AddComponent<Volume>();
+            volume.isGlobal = true;
+            volume.sharedProfile = SiginakEfektleri.SanctuaryProfile();
+
+            UniversalAdditionalCameraData data = Camera.main.GetUniversalAdditionalCameraData();
+            if (data != null) data.renderPostProcessing = true;
         }
 
         // ------------------------------------------------------------------ Yeni karakterler
@@ -1129,6 +1272,21 @@ namespace BrokenDice.EditorTools
             }
 
             Label(root.transform, "ZİNDAN GİRİŞİ", "", arch != null ? 5.5f : 4.6f);
+            if (arch != null)
+            {
+                // Kapıdan salona taşan mor ışık ve kemerden yükselen büyü tozları
+                Light light = SiginakEfektleri.PointLight("PortalIsigi", root.transform, new Vector3(0f, 1.9f, 1f), new Color(0.6f, 0.35f, 1f), 7f, 3f);
+                LightFlicker pulse = light.gameObject.AddComponent<LightFlicker>();
+                SetFloat(pulse, "pulseAmount", 0.2f);
+                SetFloat(pulse, "pulseSpeed", 0.25f);
+                Material moteMat = SiginakEfektleri.HdrParticleMaterial("Mat_Portal_Toz", "Mat_Vfx_SoftAdditive", new Color(0.65f, 0.4f, 1f), 4f);
+                ParticleSystem motes = SiginakEfektleri.Loop("PortalToz", root.transform, new Vector3(0f, 1.7f, 0.25f), moteMat, 10f,
+                    new Vector2(2f, 3.5f), new Vector2(0.03f, 0.15f), new Vector2(0.06f, 0.14f), Color.white, 60);
+                SiginakEfektleri.BoxShape(motes, new Vector3(2.2f, 3f, 0.3f));
+                SiginakEfektleri.FadeInOut(motes);
+                SiginakEfektleri.Drift(motes, 0.35f, 0f);
+                SiginakEfektleri.Noise(motes, 0.25f, 0.8f);
+            }
 
             DungeonPortal portal = root.AddComponent<DungeonPortal>();
             SerializedObject so = new SerializedObject(portal);

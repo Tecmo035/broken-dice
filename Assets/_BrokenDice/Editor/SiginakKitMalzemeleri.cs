@@ -22,12 +22,14 @@ namespace BrokenDice.EditorTools
 
         private struct Tanim
         {
-            public string Ad, Renk, Doku, Klasor;
-            public float Metal, Puruzsuzluk;
+            public string Ad, Renk, Doku, Klasor, Isima;
+            public float Metal, Puruzsuzluk, IsimaGucu;
             public bool Seffaf;
-            public Tanim(string ad, string renk, string doku, float metal, float puruzsuzluk, string klasor = "", bool seffaf = false)
+            public Tanim(string ad, string renk, string doku, float metal, float puruzsuzluk, string klasor = "", bool seffaf = false,
+                string isima = null, float isimaGucu = 0f)
             {
                 Ad = ad; Renk = renk; Doku = doku; Metal = metal; Puruzsuzluk = puruzsuzluk; Klasor = klasor; Seffaf = seffaf;
+                Isima = isima; IsimaGucu = isimaGucu;
             }
         }
 
@@ -53,6 +55,11 @@ namespace BrokenDice.EditorTools
             new Tanim("BD_Cuval",      "#A88A5C", "Cuval", 0f,    0.5f),
             new Tanim("BD_Parca_Kakma", "#1A1A22", null,   0f,    0.5f),
             new Tanim("BD_Portal_Isik", "#7A40FF", null,   0f,    0.8f),
+            // Kutsal zar: hafif ışıyan altın gövde, mavi ışıyan noktalar, içinden altın ışık sızan çatlak, rün halkaları
+            new Tanim("BD_Zar_Altin",  "#E8B84A", null,    0.85f, 0.75f, isima: "#E8A93A", isimaGucu: 0.1f),
+            new Tanim("BD_Zar_Nokta",  "#14206A", null,    0f,    0.6f,  isima: "#2450FF", isimaGucu: 2f),
+            new Tanim("BD_Zar_Catlak", "#FFE6A8", null,    0f,    0.5f,  isima: "#FFC24A", isimaGucu: 8f),
+            new Tanim("BD_Zar_Run",    "#FFD27A", null,    0f,    0.5f,  isima: "#FFC85A", isimaGucu: 4f),
         };
 
         /// <summary>Tema tanımları + Textures/Hazir altındaki Poly Haven modellerinin malzemeleri (renk dokudan gelir).</summary>
@@ -157,10 +164,23 @@ namespace BrokenDice.EditorTools
             mat.SetFloat("_SmoothnessTextureChannel", 0f); // pürüzsüzlük: metal haritasının alfası
 
             SeffafAyarla(mat, t.Seffaf);
+            IsimaAyarla(mat, t);
             Anahtar(mat, "_NORMALMAP", normal != null);
             Anahtar(mat, "_METALLICSPECGLOSSMAP", ms != null);
             Anahtar(mat, "_OCCLUSIONMAP", ao != null);
             EditorUtility.SetDirty(mat);
+        }
+
+        /// <summary>Işıyan malzemeler: HDR emission rengi (güç = pozlama katı), bloom ile parlar.</summary>
+        private static void IsimaAyarla(Material mat, Tanim t)
+        {
+            bool isir = t.Isima != null && t.IsimaGucu > 0f;
+            Color e = Color.black;
+            if (isir && ColorUtility.TryParseHtmlString(t.Isima, out Color c))
+                e = (c.linear * t.IsimaGucu).gamma;   // SetColor sRGB bekler; doğrusal HDR değeri buna çevrilir
+            mat.SetColor("_EmissionColor", e);
+            mat.globalIlluminationFlags = isir ? MaterialGlobalIlluminationFlags.RealtimeEmissive : MaterialGlobalIlluminationFlags.EmissiveIsBlack;
+            Anahtar(mat, "_EMISSION", isir);
         }
 
         /// <summary>Fener camı gibi yarı saydam malzemeler (URP Lit, alfa karışımı).</summary>
