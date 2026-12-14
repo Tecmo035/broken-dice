@@ -7,13 +7,68 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: BD_Ahsap
+    second: {fileID: 2100000, guid: 1b9a3d39a3e8b884795b4c818c2c1962, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BD_Ahsap_Koyu
+    second: {fileID: 2100000, guid: adfdb12a4ae8f6348b1feced1a99b65f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BD_Altin
+    second: {fileID: 2100000, guid: d425c175b44b8ba4492c9af0120c3e74, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BD_Bronz
+    second: {fileID: 2100000, guid: 7a7c2aff926f72546859fc9c51331a4d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: BD_Harc
     second: {fileID: 2100000, guid: d8c30471feec78c4f965daa61abb0a24, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: BD_Kapak
+    second: {fileID: 2100000, guid: e6d535eb322e02f4495fd9b098b2759c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BD_Lacivert
+    second: {fileID: 2100000, guid: 87a18c1eabbcbaa4aaf44bd6cf5b86e8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BD_Tas_Acik
+    second: {fileID: 2100000, guid: 33219172dfed417489070ddb7a37a7ef, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BD_Tas_Kaide
+    second: {fileID: 2100000, guid: 642ae1570c778d94eada08dcfe6d5d4c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BD_Tas_Koyu
+    second: {fileID: 2100000, guid: b14783a674ff2464cbca5bf68534d933, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BD_Tas_Orta
+    second: {fileID: 2100000, guid: 511cf8d7ed365f74692243a1107367f3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: BD_Zemin_Acik
     second: {fileID: 2100000, guid: e87d013eda936374a8152e50f97875fd, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BD_Zemin_Koyu
+    second: {fileID: 2100000, guid: 6005b94b7c980b44194d2b01e0c36011, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
