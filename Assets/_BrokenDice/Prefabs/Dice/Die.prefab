@@ -189,6 +189,11 @@ MonoBehaviour:
   spinAuraInterval: 0.3
   comboPairRadius: 2.5
   comboTripleRadius: 3.6
+  flameTrailTime: 0.28
+  flameTrailWidth: 0.55
+  flameHeadColor: {r: 1, g: 0.95, b: 0.55, a: 1}
+  flameMidColor: {r: 1, g: 0.45, b: 0.1, a: 0.85}
+  flameTailColor: {r: 0.6, g: 0.08, b: 0.02, a: 0}
   recallSpeedMultiplier: 1.5
   impactDamage: 6
   impactStrengthScale: 0.5
@@ -212,6 +217,7 @@ MonoBehaviour:
   visualLibrary: {fileID: 11400000, guid: d1c1d77672f96ec43a6d4ad9b56b7231, type: 2}
   resultTurnDuration: 0.15
   resultDisplayDuration: 0.35
+  resultHealthBarClearance: 0.3
 --- !u!96 &2055293020351739208
 TrailRenderer:
   serializedVersion: 4

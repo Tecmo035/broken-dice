@@ -218,6 +218,25 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BrokenDice.Player.PlayerDiceAttack
   minThrowInterval: 0.1
   inputBuffer: 0.2
+  heavyAttackEnabled: 1
+  chargeThreshold: 0.25
+  tierTime: 0.35
+  tierRangeMultiplier:
+  - 1.25
+  - 1.45
+  - 1.7
+  tierSplashRadius:
+  - 1.6
+  - 2.2
+  - 3
+  spreadDegrees: 14
+  chargeMoveMultiplier: 0.45
+  baseThrowRange: 12
+  tierColors:
+  - {r: 1, g: 0.92, b: 0.6, a: 0.75}
+  - {r: 1, g: 0.7, b: 0.3, a: 0.85}
+  - {r: 1, g: 0.35, b: 0.1, a: 0.95}
+  indicatorWidth: 0.12
 --- !u!1 &4200420544430425724
 GameObject:
   m_ObjectHideFlags: 0

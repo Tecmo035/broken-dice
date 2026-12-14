@@ -56,15 +56,24 @@ namespace BrokenDice.EditorTools
             GameObject hudPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(hudPath);
             uiPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(UIPrefabPath);
 
-            BuildPlatform(core.floor, core.wall, core.cover, core.accent);
+            BuildLayout(core.floor, core.wall, core.cover, core.accent, doorMat);
 
-            Npc("Tuccar", "TÜCCAR", "Kalıcı eşyalar", SanctuaryRole.Merchant, new Vector3(-9f, 0f, -1f), npcMerchant, core.accent);
-            Npc("Egitmen", "EĞİTMEN", "Stat yükselt", SanctuaryRole.Trainer, new Vector3(9f, 0f, -1f), npcTrainer, core.accent);
-            Npc("ZarUstasi", "ZAR USTASI", "Yüz yükseltme", SanctuaryRole.DiceMaster, new Vector3(-5f, 0f, 6.5f), npcDice, core.accent);
-            Portal(new Vector3(5f, 0f, 8f), doorMat, portalMat);
+            // Kat planındaki yerler (kare koordinatı: sütun, satır; kuzey yukarıda)
+            Npc("Egitmen", "EĞİTMEN", "Stat yükselt", SanctuaryRole.Trainer, Grid(23.5f, 3.5f), 180f, npcTrainer, core.accent);
+            TrainingDummy(Grid(21f, 3f), core.cover, doorMat);
+            Npc("ZarUstasi", "ZAR USTASI", "Yüz yükseltme", SanctuaryRole.DiceMaster, Grid(41f, 4f), 200f, npcDice, core.accent);
+            Anvil(Grid(43f, 3f), core.cover, core.accent);
+            Npc("Tuccar", "TÜCCAR", "Kalıcı eşyalar", SanctuaryRole.Merchant, Grid(24.5f, 21.5f), 20f, npcMerchant, core.accent);
+            Portal(Grid(46.3f, 13f), -90f, doorMat, portalMat);
+
+            // Sonra eklenecek karakterlerin yerleri (model ve davranış NPC görevinde gelecek)
+            Marker("Yer_Kor", Grid(33.5f, 16f));
+            Marker("Yer_FisiltiRuhu", Grid(15f, 16.5f));
+            Marker("Yer_MaskeliYabanci", Grid(8f, 6.5f));
 
             GameObject player = (GameObject)PrefabUtility.InstantiatePrefab(playerPrefab);
-            player.transform.position = new Vector3(0f, 0.05f, -7f);
+            player.transform.position = Grid(5.5f, 10f) + Vector3.up * 0.05f;
+            player.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
 
             DevArenaBuilder.AddCameraAndUI(player.transform, hudPrefab);
             Camera.main.backgroundColor = new Color(0.03f, 0.03f, 0.06f);
@@ -344,29 +353,102 @@ namespace BrokenDice.EditorTools
 
         // ------------------------------------------------------------------ Sahne
 
-        private static void BuildPlatform(Material floor, Material wall, Material cover, Material accent)
+        // Kat planı (Harita Çizimleri, 00-Siginak-plani): 1 kare = 1 birim, toplam 47 x 24.
+        // Kare koordinatı: sütun soldan (batı) 0–47, satır yukarıdan (kuzey) 0–24.
+        // Dünya: Tanrısal Zar (sütun 31, satır 13) merkezde; +X doğu, +Z kuzey.
+        //   Ana salon     kuzey yarısı sütun 15–47 / satır 0–12 (kuzeybatı köşesi yuvarlak), güney yarısı sütun 20–47 / satır 12–24
+        //   Giriş koridoru sütun 3–15 / satır 8–12 · Kilitli niş sütun 5–11 / satır 5–8 · Kostüm odası sütun 10–20 / satır 12–20
+        // Kamera güneybatıdan bakar: kuzey ve doğu duvarları yüksek, güney ve batı kenarları alçak, iç duvarlar orta.
+        private const float GridOriginCol = 31f;
+        private const float GridOriginRow = 13f;
+        private const float WallTall = 3.5f;
+        private const float WallMid = 1.4f;
+        private const float WallLow = 0.8f;
+        private const float WallThickness = 0.5f;
+        private const float CornerRadius = 5f;
+
+        /// <summary>Kare koordinatını dünya konumuna çevirir.</summary>
+        private static Vector3 Grid(float col, float row) => new Vector3(col - GridOriginCol, 0f, GridOriginRow - row);
+
+        private static void BuildLayout(Material floor, Material wall, Material cover, Material accent, Material door)
         {
             Transform root = new GameObject("Sanctuary").transform;
+            Transform floors = new GameObject("Zemin").transform;
+            floors.SetParent(root, false);
+            Transform walls = new GameObject("Duvarlar").transform;
+            walls.SetParent(root, false);
 
-            // Uzayda süzülen kırık zar yüzü: kare platform, alçak kenarlar (zar üstünden geçer, oyuncu düşmez)
-            const float size = 26f;
-            float half = size / 2f;
-            Box("Floor", root, new Vector3(0f, -0.5f, 0f), new Vector3(size, 1f, size), floor);
-            Box("Rim_N", root, new Vector3(0f, 0.4f, half + 0.4f), new Vector3(size + 1.6f, 0.8f, 0.8f), wall);
-            Box("Rim_S", root, new Vector3(0f, 0.4f, -half - 0.4f), new Vector3(size + 1.6f, 0.8f, 0.8f), wall);
-            Box("Rim_E", root, new Vector3(half + 0.4f, 0.4f, 0f), new Vector3(0.8f, 0.8f, size), wall);
-            Box("Rim_W", root, new Vector3(-half - 0.4f, 0.4f, 0f), new Vector3(0.8f, 0.8f, size), wall);
+            // ---- Zemin (üst yüzey y = 0; parçalar üst üste binmez, z-fighting olmaz)
+            Floor(floors, "Salon_Kuzey", 20f, 0f, 47f, 12f, floor);
+            Floor(floors, "Salon_KuzeyBati", 15f, CornerRadius, 20f, 12f, floor);
+            // Yuvarlak köşe: her satırda yay içinde kalan kısım
+            for (int r = 0; r < (int)CornerRadius; r++)
+            {
+                float dy = CornerRadius - (r + 0.5f);
+                float inset = CornerRadius - Mathf.Sqrt(CornerRadius * CornerRadius - dy * dy);
+                Floor(floors, "Salon_Kose_" + r, 15f + inset, r, 20f, r + 1f, floor);
+            }
+            Floor(floors, "Salon_Guney", 20f, 12f, 47f, 24f, floor);
+            Floor(floors, "Koridor", 3f, 8f, 15f, 12f, floor);
+            Floor(floors, "KilitliNis", 5f, 5f, 11f, 8f, cover);
+            Floor(floors, "KostumOdasi", 10f, 12f, 20f, 20f, cover);
 
-            // Kırık köşe: platformun bir köşesi eksik görünsün
-            Box("BrokenCorner", root, new Vector3(half - 2f, -0.9f, -half + 2f), new Vector3(5f, 1f, 5f), cover).transform.rotation = Quaternion.Euler(8f, 20f, -6f);
+            // ---- Dış duvarlar
+            WallH(walls, "Salon_KuzeyDuvar", 20f, 47f, 0f, WallTall, wall);
+            // Doğu duvarı kesintisiz: zindan girişi (satır 11–15) duvara yaslanır, arkası boşluğa açılmaz
+            WallV(walls, "Salon_DoguDuvar", 47f, 0f, 24f, WallTall, wall);
+            WallH(walls, "Salon_GuneyDuvar_Bati", 20f, 23f, 24f, WallLow, wall);
+            WallH(walls, "Salon_GuneyDuvar_Dogu", 26f, 47f, 24f, WallLow, wall);
+            WallH(walls, "DukkanKapisi_Esik", 23f, 26f, 24f, WallLow, wall);   // dükkân kapısı süs: geçit yok
+            WallV(walls, "Salon_BatiDuvar_Kuzey", 15f, CornerRadius, 8f, WallLow, wall);
+            WallV(walls, "Salon_BatiDuvar_Guney", 20f, 20f, 24f, WallLow, wall);
+            CornerArc(walls, wall);
 
-            // Ortada tanrının zarı: kaide + yavaş dönen büyük zar
-            GameObject pedestal = Box("Pedestal", root, new Vector3(0f, 0.6f, 1.5f), new Vector3(2.6f, 1.2f, 2.6f), cover);
+            // Koridorun kuzey duvarı salon girişinin önünde kalır: orta yükseklik, görüşü kapatmasın
+            WallH(walls, "Koridor_KuzeyDuvar_Bati", 3f, 5f, 8f, WallMid, wall);
+            WallH(walls, "Koridor_KuzeyDuvar_Dogu", 11f, 15f, 8f, WallMid, wall);
+            WallV(walls, "Koridor_BatiDuvar", 3f, 8f, 12f, WallLow, wall);     // giriş kapısı süs
+            WallH(walls, "Koridor_GuneyDuvar", 3f, 10f, 12f, WallLow, wall);
+
+            WallV(walls, "Nis_BatiDuvar", 5f, 5f, 8f, WallLow, wall);
+            WallH(walls, "Nis_KuzeyDuvar", 5f, 11f, 5f, WallTall, wall);
+            WallV(walls, "Nis_DoguDuvar", 11f, 5f, 8f, WallTall, wall);
+
+            WallV(walls, "Kostum_BatiDuvar", 10f, 12f, 20f, WallLow, wall);
+            WallH(walls, "Kostum_GuneyDuvar", 10f, 20f, 20f, WallLow, wall);
+
+            // ---- İç duvarlar (3 kare kapılar)
+            WallH(walls, "Kostum_KuzeyDuvar_Bati", 10f, 11f, 12f, WallMid, wall);
+            WallH(walls, "Kostum_KuzeyDuvar_Dogu", 14f, 20f, 12f, WallMid, wall);  // sütun 11–14: koridor kapısı
+            WallV(walls, "Kostum_DoguDuvar_Kuzey", 20f, 12f, 15f, WallMid, wall);
+            WallV(walls, "Kostum_DoguDuvar_Guney", 20f, 18f, 20f, WallMid, wall);  // satır 15–18: salon kapısı
+
+            // Kapı işaretleri (sarı şerit) ve süs kapılar
+            DoorStrip(root, "Kapi_KoridorKostum", Grid(12.5f, 12f), new Vector3(3f, 0.02f, 0.5f), accent);
+            DoorStrip(root, "Kapi_KostumSalon", Grid(20f, 16.5f), new Vector3(0.5f, 0.02f, 3f), accent);
+            DoorStrip(root, "Kapi_KoridorSalon", Grid(15f, 10f), new Vector3(0.5f, 0.02f, 4f), accent);
+            DoorFrame(root, "GirisKapisi", Grid(3f, 10f), 90f, 4f, door, accent);
+            DoorFrame(root, "DukkanKapisi", Grid(24.5f, 24f), 0f, 3f, door, accent);
+
+            // Kilitli niş: Maskeli Yabancı bulunana kadar parmaklıkla kapalı
+            Transform gate = new GameObject("Nis_KilitliParmaklik").transform;
+            gate.SetParent(root, false);
+            for (int i = 0; i < 7; i++)
+                Box("Parmaklik_" + i, gate, Grid(5f + i, 8f) + new Vector3(0f, 1f, 0f), new Vector3(0.15f, 2f, 0.15f), door);
+            Box("Parmaklik_Ust", gate, Grid(8f, 8f) + new Vector3(0f, 2f, 0f), new Vector3(6.2f, 0.2f, 0.2f), door);
+            Box("Parmaklik_Engel", gate, Grid(8f, 8f) + new Vector3(0f, 1f, 0f), new Vector3(6f, 2f, 0.2f), door).GetComponent<MeshRenderer>().enabled = false;
+
+            foreach (Transform t in root.GetComponentsInChildren<Transform>())
+                if (t != root) GameObjectUtility.SetStaticEditorFlags(t.gameObject, StaticEditorFlags.BatchingStatic);
+
+            // ---- Ortada Tanrısal Zar: kaide + yavaş dönen büyük zar; Parça Sunağı da burada
+            Vector3 center = Grid(31f, 13f);
+            Box("Pedestal", root, center + new Vector3(0f, 0.6f, 0f), new Vector3(2.6f, 1.2f, 2.6f), cover);
             GameObject die = GameObject.CreatePrimitive(PrimitiveType.Cube);
             die.name = "GodsDie";
             Object.DestroyImmediate(die.GetComponent<Collider>());
             die.transform.SetParent(root, false);
-            die.transform.localPosition = new Vector3(0f, 2.8f, 1.5f);
+            die.transform.localPosition = center + new Vector3(0f, 2.8f, 0f);
             die.transform.localScale = Vector3.one * 1.6f;
             die.transform.localRotation = Quaternion.Euler(30f, 45f, 15f);
             die.GetComponent<MeshRenderer>().sharedMaterial = accent;
@@ -375,17 +457,14 @@ namespace BrokenDice.EditorTools
             SetVector(spin, "spin", new Vector3(10f, 22f, 6f));
             SetFloat(spin, "bobAmount", 0.2f);
 
-            foreach (Transform child in root) GameObjectUtility.SetStaticEditorFlags(child.gameObject, StaticEditorFlags.BatchingStatic);
-            GameObjectUtility.SetStaticEditorFlags(die, 0);
-
             // Tanrının Zarı: Yüz Gücü seçimi (kaideye yaklaşıp etkileşim)
             GameObject altar = new GameObject("GodsDieAltar");
             altar.transform.SetParent(root, false);
-            altar.transform.localPosition = new Vector3(0f, 0f, 1.5f);
-            Label(altar.transform, "TANRININ ZARI", "Yüz Güçleri", 4.6f);
+            altar.transform.localPosition = center;
+            Label(altar.transform, "TANRISAL ZAR", "Yüz Güçleri · Parça Sunağı", 4.6f);
             SanctuaryNpc npc = altar.AddComponent<SanctuaryNpc>();
             SerializedObject so = new SerializedObject(npc);
-            so.FindProperty("displayName").stringValue = "Tanrının Zarı";
+            so.FindProperty("displayName").stringValue = "Tanrısal Zar";
             so.FindProperty("actionVerb").stringValue = "Yüz Güçleri";
             so.FindProperty("role").enumValueIndex = (int)SanctuaryRole.FacePowers;
             so.FindProperty("facePlayer").boolValue = false;
@@ -393,6 +472,107 @@ namespace BrokenDice.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
 
             AddShardAltar(altar);
+        }
+
+        /// <summary>Kare dikdörtgenini kaplayan zemin parçası (üst yüzey y = 0).</summary>
+        private static void Floor(Transform parent, string name, float col0, float row0, float col1, float row1, Material material)
+        {
+            Vector3 a = Grid(col0, row0);
+            Vector3 b = Grid(col1, row1);
+            Vector3 c = (a + b) * 0.5f;
+            Box(name, parent, new Vector3(c.x, -0.5f, c.z), new Vector3(Mathf.Abs(b.x - a.x), 1f, Mathf.Abs(b.z - a.z)), material);
+        }
+
+        /// <summary>Yatay (doğu-batı) duvar: satır çizgisi üzerinde sütun col0'dan col1'e. Uçlar köşeleri kapatacak kadar uzar.</summary>
+        private static void WallH(Transform parent, string name, float col0, float col1, float row, float height, Material material)
+        {
+            Vector3 c = (Grid(col0, row) + Grid(col1, row)) * 0.5f;
+            Box(name, parent, new Vector3(c.x, height * 0.5f, c.z), new Vector3(Mathf.Abs(col1 - col0) + WallThickness, height, WallThickness), material);
+        }
+
+        /// <summary>Dikey (kuzey-güney) duvar: sütun çizgisi üzerinde satır row0'dan row1'e.</summary>
+        private static void WallV(Transform parent, string name, float col, float row0, float row1, float height, Material material)
+        {
+            Vector3 c = (Grid(col, row0) + Grid(col, row1)) * 0.5f;
+            Box(name, parent, new Vector3(c.x, height * 0.5f, c.z), new Vector3(WallThickness, height, Mathf.Abs(row1 - row0) + WallThickness), material);
+        }
+
+        /// <summary>Salonun yuvarlak kuzeybatı köşesi: çeyrek çember, kısa düz parçalarla.</summary>
+        private static void CornerArc(Transform parent, Material material)
+        {
+            const int segments = 6;
+            Vector3 pivot = Grid(15f + CornerRadius, CornerRadius); // çemberin merkezi
+            for (int i = 0; i < segments; i++)
+            {
+                float a0 = Mathf.PI * 0.5f + i * Mathf.PI * 0.5f / segments;
+                float a1 = Mathf.PI * 0.5f + (i + 1) * Mathf.PI * 0.5f / segments;
+                Vector3 p0 = pivot + new Vector3(Mathf.Cos(a0), 0f, Mathf.Sin(a0)) * CornerRadius;
+                Vector3 p1 = pivot + new Vector3(Mathf.Cos(a1), 0f, Mathf.Sin(a1)) * CornerRadius;
+                Vector3 mid = (p0 + p1) * 0.5f;
+                float length = Vector3.Distance(p0, p1) + WallThickness * 0.5f;
+                // Köşe kuzeybatıda: kuzeye yakın parçalar yüksek, batıya yakınlar orta (kamerayı kapatmasın)
+                float height = i < segments / 2 ? WallTall : WallMid;
+                GameObject seg = Box("Salon_Kose_Duvar_" + i, parent, new Vector3(mid.x, height * 0.5f, mid.z), new Vector3(length, height, WallThickness), material);
+                seg.transform.localRotation = Quaternion.LookRotation(Vector3.Cross(Vector3.up, p1 - p0).normalized);
+                seg.transform.localScale = new Vector3(length, height, WallThickness);
+            }
+        }
+
+        /// <summary>Zemine gömülü ince sarı kapı şeridi (planda sarı kapılar).</summary>
+        private static void DoorStrip(Transform parent, string name, Vector3 position, Vector3 size, Material material)
+        {
+            GameObject strip = Box(name, parent, position + new Vector3(0f, size.y * 0.5f, 0f), size, material);
+            Object.DestroyImmediate(strip.GetComponent<Collider>());
+        }
+
+        /// <summary>Süs kapı: iki sütun, üst kiriş ve koyu kapı yüzeyi (geçit yok, arkası duvar).</summary>
+        private static void DoorFrame(Transform parent, string name, Vector3 position, float yaw, float width, Material frame, Material accent)
+        {
+            Transform root = new GameObject(name).transform;
+            root.SetParent(parent, false);
+            root.localPosition = position;
+            root.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            const float h = 2.6f;
+            Box("Sutun_Sol", root, new Vector3(-width * 0.5f, h * 0.5f, 0f), new Vector3(0.4f, h, 0.6f), frame);
+            Box("Sutun_Sag", root, new Vector3(width * 0.5f, h * 0.5f, 0f), new Vector3(0.4f, h, 0.6f), frame);
+            Box("Kiris", root, new Vector3(0f, h + 0.15f, 0f), new Vector3(width + 0.4f, 0.3f, 0.6f), frame);
+            GameObject panel = Box("Kapi", root, new Vector3(0f, h * 0.5f, 0f), new Vector3(width - 0.4f, h, 0.2f), frame);
+            Object.DestroyImmediate(panel.GetComponent<Collider>());
+            GameObject trim = Box("Isik", root, new Vector3(0f, 0.03f, 0.4f), new Vector3(width - 0.4f, 0.06f, 0.3f), accent);
+            Object.DestroyImmediate(trim.GetComponent<Collider>());
+        }
+
+        /// <summary>Eğitmen'in yanındaki eğitim kuklası (direk + kollar).</summary>
+        private static void TrainingDummy(Vector3 position, Material body, Material wood)
+        {
+            Transform root = new GameObject("EgitimKuklasi").transform;
+            root.position = position;
+            Box("Direk", root, new Vector3(0f, 0.9f, 0f), new Vector3(0.25f, 1.8f, 0.25f), wood);
+            Box("Govde", root, new Vector3(0f, 1.3f, 0f), new Vector3(0.6f, 0.8f, 0.4f), body);
+            Box("Kollar", root, new Vector3(0f, 1.45f, 0f), new Vector3(1.3f, 0.18f, 0.18f), wood);
+            GameObject head = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            head.name = "Bas";
+            head.transform.SetParent(root, false);
+            head.transform.localPosition = new Vector3(0f, 1.95f, 0f);
+            head.transform.localScale = Vector3.one * 0.45f;
+            head.GetComponent<MeshRenderer>().sharedMaterial = body;
+        }
+
+        /// <summary>Zar Ustası'nın örsü.</summary>
+        private static void Anvil(Vector3 position, Material stone, Material accent)
+        {
+            Transform root = new GameObject("Ors").transform;
+            root.position = position;
+            Box("Kutuk", root, new Vector3(0f, 0.35f, 0f), new Vector3(0.9f, 0.7f, 0.9f), stone);
+            Box("Ors_Govde", root, new Vector3(0f, 0.85f, 0f), new Vector3(1.3f, 0.3f, 0.55f), accent);
+            Box("Ors_Uc", root, new Vector3(0.75f, 0.88f, 0f), new Vector3(0.4f, 0.18f, 0.3f), accent);
+        }
+
+        /// <summary>İleride eklenecek karakter için boş yer işareti (sahnede görünmez).</summary>
+        private static void Marker(string name, Vector3 position)
+        {
+            GameObject go = new GameObject(name);
+            go.transform.position = position;
         }
 
         // ------------------------------------------------------------------ Parça Sunağı ve demo sonu
@@ -446,10 +626,11 @@ namespace BrokenDice.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static void Npc(string id, string displayName, string subtitle, SanctuaryRole role, Vector3 position, Material body, Material accent)
+        private static void Npc(string id, string displayName, string subtitle, SanctuaryRole role, Vector3 position, float yaw, Material body, Material accent)
         {
             GameObject root = new GameObject("NPC_" + id);
             root.transform.position = position;
+            root.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
 
             // Gövde (collider kalır: oyuncu içinden geçmesin)
             GameObject capsule = GameObject.CreatePrimitive(PrimitiveType.Capsule);
@@ -476,10 +657,11 @@ namespace BrokenDice.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static void Portal(Vector3 position, Material frame, Material glow)
+        private static void Portal(Vector3 position, float yaw, Material frame, Material glow)
         {
             GameObject root = new GameObject("DungeonPortal");
             root.transform.position = position;
+            root.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
 
             Box("Pillar_L", root.transform, new Vector3(-1.5f, 1.75f, 0f), new Vector3(0.6f, 3.5f, 0.6f), frame);
             Box("Pillar_R", root.transform, new Vector3(1.5f, 1.75f, 0f), new Vector3(0.6f, 3.5f, 0.6f), frame);
@@ -493,7 +675,7 @@ namespace BrokenDice.EditorTools
             plane.transform.localScale = new Vector3(2.4f, 3.4f, 0.1f);
             plane.GetComponent<MeshRenderer>().sharedMaterial = glow;
 
-            Label(root.transform, "ZİNDAN KAPISI", "", 4.6f);
+            Label(root.transform, "ZİNDAN GİRİŞİ", "", 4.6f);
 
             DungeonPortal portal = root.AddComponent<DungeonPortal>();
             SerializedObject so = new SerializedObject(portal);
