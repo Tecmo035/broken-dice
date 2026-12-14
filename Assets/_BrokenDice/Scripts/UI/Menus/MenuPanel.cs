@@ -15,7 +15,9 @@ namespace BrokenDice.UI
     ///
     /// Kontroller (oyun duraklatılmışken de çalışır):
     ///   Klavye: W/S ya da oklar gez, A/D ya da sol/sağ değer değiştir, Enter/Space seç, Esc geri
-    ///   Kol: D-pad / sol çubuk gez, A seç, B geri · Fare: üstüne gel, tıkla, tekerlekle kaydır
+    ///   Kol: D-pad / sol çubuk gez, A seç, B geri
+    ///   Fare: üstüne gel, tıkla, tekerlekle kaydır. Değerli satırda sol kısma (‹) tıklamak azaltır,
+    ///   sağ kısma ya da ortaya tıklamak artırır; sağ tık da azaltır.
     /// Satırlar görünür alana sığmazsa liste seçili satırı takip ederek kayar.
     /// </summary>
     public class MenuPanel : MonoBehaviour
@@ -189,10 +191,6 @@ namespace BrokenDice.UI
             text.richText = true;
             LayoutElement le = text.gameObject.AddComponent<LayoutElement>();
             le.preferredHeight = RowHeight;
-            MenuRowPointer pointer = text.gameObject.AddComponent<MenuRowPointer>();
-            int index = rows.Count;
-            pointer.Hovered = () => { if (!UIInput.UsingGamepad && capture == null) { selected = index; Refresh(); } };
-            pointer.Clicked = () => { selected = index; Activate(); };
             row.text = text;
             rows.Add(row);
             Refresh();
@@ -226,6 +224,8 @@ namespace BrokenDice.UI
                 if (capture()) { capture = null; Refresh(); }
                 return;
             }
+
+            if (HandleMouse()) return;
 
             int v = Vertical();
             if (v != 0)
@@ -270,6 +270,73 @@ namespace BrokenDice.UI
                 r.text.text = sel ? $"<color=#f2c24f>{label}</color>" : label;
                 r.text.transform.localScale = Vector3.one * (sel ? 1.08f : 1f);
             }
+        }
+
+        // ---------------------------------------------------------------- Fare
+
+        [SerializeField, Tooltip("Değerli satırda bu orandan soldaki tıklama değeri azaltır.")]
+        private float decreaseZone = 0.35f;
+
+        private Vector2 lastMousePos;
+
+        /// <summary>
+        /// Fareyi doğrudan okur (olay sistemine bağlı değil, her sahnede çalışır).
+        /// Üstüne gelinen satır seçilir; tıklama satırı çalıştırır ya da değerini değiştirir. Bir şey yaptıysa true.
+        /// </summary>
+        private bool HandleMouse()
+        {
+            Mouse mouse = Mouse.current;
+            if (mouse == null) return false;
+            Vector2 pos = mouse.position.ReadValue();
+            bool moved = (pos - lastMousePos).sqrMagnitude > 1f;
+            lastMousePos = pos;
+            bool left = mouse.leftButton.wasPressedThisFrame;
+            bool right = mouse.rightButton.wasPressedThisFrame;
+            if (!moved && !left && !right) return false;
+
+            int index = RowUnderPointer(pos, out float xRatio);
+            if (index < 0) return false;
+
+            if (index != selected)
+            {
+                selected = index;
+                Refresh();
+            }
+            if (!left && !right) return false;
+
+            Row row = rows[index];
+            if (row.onChange != null)
+            {
+                int delta = right || xRatio < decreaseZone ? -1 : 1;
+                row.onChange(delta);
+                Haptics.UiMove();
+                Refresh();
+            }
+            else if (left)
+            {
+                Activate();
+            }
+            return true;
+        }
+
+        /// <summary>İmlecin altındaki görünür satır (yoksa -1). xRatio: satır içinde soldan sağa 0–1.</summary>
+        private int RowUnderPointer(Vector2 screenPos, out float xRatio)
+        {
+            xRatio = 0.5f;
+            if (viewport == null || !RectTransformUtility.RectangleContainsScreenPoint(viewport, screenPos, null)) return -1;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                TMP_Text t = rows[i].text;
+                if (t == null) continue;
+                RectTransform rt = t.rectTransform;
+                if (!RectTransformUtility.RectangleContainsScreenPoint(rt, screenPos, null)) continue;
+                // Satırın ekranda görünen yazı genişliğine göre konum (‹ › işaretleri yazının iki ucunda)
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(rt, screenPos, null, out Vector2 local);
+                float half = Mathf.Max(1f, Mathf.Min(t.preferredWidth, rt.rect.width) * 0.5f);
+                xRatio = Mathf.Clamp01((local.x - rt.rect.center.x + half) / (2f * half));
+                return i;
+            }
+            return -1;
         }
 
         /// <summary>Seçili satır görünür alanda kalacak şekilde listeyi kaydırır.</summary>
