@@ -36,6 +36,7 @@ namespace BrokenDice.Sanctuary
 
         [Header("Görsel (boşsa gri kutu)")]
         [SerializeField, Tooltip("İsteğe bağlı parça modeli. Boşsa basit geometri kullanılır.")] private GameObject shardPrefab;
+        [SerializeField, Tooltip("İsteğe bağlı yuva modeli. Adı \"_Kakma\" ile biten parçasının malzemesi dolu/boş duruma göre değişir; boşsa silindir kullanılır.")] private GameObject socketPrefab;
         [SerializeField, Tooltip("Yuva kaidesinin malzemesi.")] private Material socketMaterial;
         [SerializeField, Tooltip("Dolu yuvadaki parçanın malzemesi (altın, ışık saçan).")] private Material shardMaterial;
         [SerializeField, Tooltip("Boş yuvanın sönük malzemesi.")] private Material emptyMaterial;
@@ -146,14 +147,28 @@ namespace BrokenDice.Sanctuary
             s.root.localPosition = localPosition;
 
             // Kaide (çarpışmasız, oyuncu sunağın kendi kaidesine çarpar)
-            GameObject socket = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            socket.name = "Socket";
-            Destroy(socket.GetComponent<Collider>());
-            socket.transform.SetParent(s.root, false);
-            socket.transform.localPosition = new Vector3(0f, 0.4f, 0f);
-            socket.transform.localScale = new Vector3(0.7f, 0.4f, 0.7f);
-            s.socket = socket.GetComponent<Renderer>();
-            if (socketMaterial != null) s.socket.sharedMaterial = socketMaterial;
+            if (socketPrefab != null)
+            {
+                GameObject model = Instantiate(socketPrefab, s.root);
+                model.name = "Socket";
+                model.transform.localPosition = Vector3.zero;
+                foreach (Collider c in model.GetComponentsInChildren<Collider>()) Destroy(c);
+                // Durumu gösteren parça: kakma; yoksa ilk renderer
+                foreach (Renderer r in model.GetComponentsInChildren<Renderer>())
+                    if (r.name.EndsWith("_Kakma")) s.socket = r;
+                if (s.socket == null) s.socket = model.GetComponentInChildren<Renderer>();
+            }
+            else
+            {
+                GameObject socket = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                socket.name = "Socket";
+                Destroy(socket.GetComponent<Collider>());
+                socket.transform.SetParent(s.root, false);
+                socket.transform.localPosition = new Vector3(0f, 0.4f, 0f);
+                socket.transform.localScale = new Vector3(0.7f, 0.4f, 0.7f);
+                s.socket = socket.GetComponent<Renderer>();
+            }
+            if (socketMaterial != null && s.socket != null) s.socket.sharedMaterial = socketMaterial;
 
             // Parça
             GameObject shard;

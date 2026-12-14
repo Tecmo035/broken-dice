@@ -64,7 +64,9 @@ namespace BrokenDice.EditorTools
             Npc("ZarUstasi", "ZAR USTASI", "Yüz yükseltme", SanctuaryRole.DiceMaster, Grid(41f, 4f), 200f, npcDice, core.accent);
             Anvil(Grid(43f, 3f), core.cover, core.accent);
             Npc("Tuccar", "TÜCCAR", "Kalıcı eşyalar", SanctuaryRole.Merchant, Grid(24.5f, 21.5f), 20f, npcMerchant, core.accent);
+            MerchantCounter(Grid(24.5f, 21.5f), 20f, doorMat);
             Portal(Grid(46.3f, 13f), -90f, doorMat, portalMat);
+            Decor();
 
             // Yeni karakterler (model yok: yer tutucu şekiller, model gelince "Gorunus" altı değişir)
             Fox(Grid(33.5f, 16f));
@@ -441,8 +443,9 @@ namespace BrokenDice.EditorTools
             Transform gate = new GameObject("Nis_KilitliParmaklik").transform;
             gate.SetParent(root, false);
             for (int i = 0; i < 7; i++)
-                Box("Parmaklik_" + i, gate, Grid(5f + i, 8f) + new Vector3(0f, 1f, 0f), new Vector3(0.15f, 2f, 0.15f), KitMaterial("BD_Bronz", door));
-            Box("Parmaklik_Ust", gate, Grid(8f, 8f) + new Vector3(0f, 2f, 0f), new Vector3(6.2f, 0.2f, 0.2f), KitMaterial("BD_Bronz", door));
+                HideIfKit(Box("Parmaklik_" + i, gate, Grid(5f + i, 8f) + new Vector3(0f, 1f, 0f), new Vector3(0.15f, 2f, 0.15f), KitMaterial("BD_Bronz", door)));
+            HideIfKit(Box("Parmaklik_Ust", gate, Grid(8f, 8f) + new Vector3(0f, 2f, 0f), new Vector3(6.2f, 0.2f, 0.2f), KitMaterial("BD_Bronz", door)));
+            if (KitAvailable) Kit("Esyalar/Nis_Parmaklik", Grid(8f, 8f), 0f, gate);
             Box("Parmaklik_Engel", gate, Grid(8f, 8f) + new Vector3(0f, 1f, 0f), new Vector3(6f, 2f, 0.2f), door).GetComponent<MeshRenderer>().enabled = false;
 
             foreach (Transform t in root.GetComponentsInChildren<Transform>())
@@ -450,7 +453,8 @@ namespace BrokenDice.EditorTools
 
             // ---- Ortada Tanrısal Zar: kaide + yavaş dönen büyük zar; Parça Sunağı da burada
             Vector3 center = Grid(31f, 13f);
-            Box("Pedestal", root, center + new Vector3(0f, 0.6f, 0f), new Vector3(2.6f, 1.2f, 2.6f), cover);
+            HideIfKit(Box("Pedestal", root, center + new Vector3(0f, 0.6f, 0f), new Vector3(2.6f, 1.2f, 2.6f), cover));
+            if (KitAvailable) Kit("Esyalar/Kutsal_Kaide", center, 0f);
             GameObject die = GameObject.CreatePrimitive(PrimitiveType.Cube);
             die.name = "GodsDie";
             Object.DestroyImmediate(die.GetComponent<Collider>());
@@ -459,6 +463,12 @@ namespace BrokenDice.EditorTools
             die.transform.localScale = Vector3.one * 1.6f;
             die.transform.localRotation = Quaternion.Euler(30f, 45f, 15f);
             die.GetComponent<MeshRenderer>().sharedMaterial = accent;
+            // Modelli zar: küp gizlenir, ölçü modelin kendisinde (1,6 m)
+            if (KitAvailable && Kit("Esyalar/Kutsal_Zar", Vector3.zero, 0f, die.transform) != null)
+            {
+                die.GetComponent<MeshRenderer>().enabled = false;
+                die.transform.localScale = Vector3.one;
+            }
             Billboard spin = die.AddComponent<Billboard>();
             SetBool(spin, "faceCamera", false);
             SetVector(spin, "spin", new Vector3(10f, 22f, 6f));
@@ -700,15 +710,18 @@ namespace BrokenDice.EditorTools
         {
             Transform root = new GameObject("EgitimKuklasi").transform;
             root.position = position;
-            Box("Direk", root, new Vector3(0f, 0.9f, 0f), new Vector3(0.25f, 1.8f, 0.25f), wood);
-            Box("Govde", root, new Vector3(0f, 1.3f, 0f), new Vector3(0.6f, 0.8f, 0.4f), body);
-            Box("Kollar", root, new Vector3(0f, 1.45f, 0f), new Vector3(1.3f, 0.18f, 0.18f), wood);
+            HideIfKit(Box("Direk", root, new Vector3(0f, 0.9f, 0f), new Vector3(0.25f, 1.8f, 0.25f), wood));
+            HideIfKit(Box("Govde", root, new Vector3(0f, 1.3f, 0f), new Vector3(0.6f, 0.8f, 0.4f), body));
+            HideIfKit(Box("Kollar", root, new Vector3(0f, 1.45f, 0f), new Vector3(1.3f, 0.18f, 0.18f), wood));
             GameObject head = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             head.name = "Bas";
             head.transform.SetParent(root, false);
             head.transform.localPosition = new Vector3(0f, 1.95f, 0f);
             head.transform.localScale = Vector3.one * 0.45f;
             head.GetComponent<MeshRenderer>().sharedMaterial = body;
+            HideIfKit(head);
+            // Hedefli ön yüz kameraya (güney-güneybatı) baksın
+            if (KitAvailable) Kit("Esyalar/Egitim_Kuklasi", Vector3.zero, 200f, root);
         }
 
         /// <summary>Zar Ustası'nın örsü.</summary>
@@ -716,9 +729,73 @@ namespace BrokenDice.EditorTools
         {
             Transform root = new GameObject("Ors").transform;
             root.position = position;
-            Box("Kutuk", root, new Vector3(0f, 0.35f, 0f), new Vector3(0.9f, 0.7f, 0.9f), stone);
-            Box("Ors_Govde", root, new Vector3(0f, 0.85f, 0f), new Vector3(1.3f, 0.3f, 0.55f), accent);
-            Box("Ors_Uc", root, new Vector3(0.75f, 0.88f, 0f), new Vector3(0.4f, 0.18f, 0.3f), accent);
+            HideIfKit(Box("Kutuk", root, new Vector3(0f, 0.35f, 0f), new Vector3(0.9f, 0.7f, 0.9f), stone));
+            HideIfKit(Box("Ors_Govde", root, new Vector3(0f, 0.85f, 0f), new Vector3(1.3f, 0.3f, 0.55f), accent));
+            HideIfKit(Box("Ors_Uc", root, new Vector3(0.75f, 0.88f, 0f), new Vector3(0.4f, 0.18f, 0.3f), accent));
+            if (!KitAvailable) return;
+            Kit("Esyalar/Ors", Vector3.zero, 180f, root);   // boynuz doğuya
+            // Çekiç örsün yüzeyinde yatar (sap ucu pivot, model boyu +Z yönüne uzanır)
+            GameObject hammer = Kit("Hazir/cross_pein_hammer", new Vector3(-0.35f, 1.07f, -0.12f), 0f, root);
+            if (hammer != null) hammer.transform.localRotation = Quaternion.Euler(0f, 70f, 0f) * Quaternion.Euler(90f, 0f, 0f);
+            Kit("Hazir/wooden_bucket_01", new Vector3(-0.95f, 0f, -0.55f), 30f, root);
+        }
+
+        /// <summary>Tüccarın önündeki tezgâh: görünmez çarpışma kutusu + model (set yoksa ahşap kutu).</summary>
+        private static void MerchantCounter(Vector3 merchant, float yaw, Material wood)
+        {
+            Quaternion rot = Quaternion.Euler(0f, yaw, 0f);
+            Transform root = new GameObject("TuccarTezgahi").transform;
+            root.position = merchant + rot * new Vector3(0f, 0f, 1.15f);
+            root.rotation = rot;
+            HideIfKit(Box("Carpisma", root, new Vector3(0f, 0.5f, 0f), new Vector3(2.4f, 1f, 0.8f), wood));
+            if (KitAvailable) Kit("Esyalar/Tuccar_Tezgahi", Vector3.zero, 0f, root);
+        }
+
+        /// <summary>Poly Haven (CC0) hazır modelleriyle süsleme. Büyük eşyalara çarpışma kutusu eklenir.</summary>
+        private static void Decor()
+        {
+            if (!KitAvailable) return;
+            Transform root = new GameObject("Dekor").transform;
+            root.SetParent(kitRoot, false);
+            void Put(string model, float col, float row, float yaw, bool solid = true)
+            {
+                GameObject go = Kit("Hazir/" + model, Grid(col, row), yaw, root);
+                if (go == null || !solid) return;
+                Bounds b = new Bounds(go.transform.position, Vector3.zero);
+                foreach (Renderer r in go.GetComponentsInChildren<Renderer>()) b.Encapsulate(r.bounds);
+                BoxCollider c = go.AddComponent<BoxCollider>();
+                c.center = go.transform.InverseTransformPoint(b.center);
+                c.size = Quaternion.Inverse(go.transform.rotation) * b.size;
+                c.size = new Vector3(Mathf.Abs(c.size.x), Mathf.Abs(c.size.y), Mathf.Abs(c.size.z));
+            }
+            // Tüccar köşesi
+            Put("treasure_chest", 22.2f, 23.0f, 8f);
+            Put("wooden_crate_01", 20.9f, 23.3f, 0f);
+            Put("wine_barrel_01", 27.3f, 23.2f, 15f);
+            Put("wine_barrel_01", 28.6f, 23.2f, 70f);
+            Put("wicker_basket_01", 21.3f, 21.9f, 25f);
+            // Eğitmen köşesi
+            Put("wooden_crate_02", 21.0f, 0.9f, 90f);
+            Put("wooden_stool_02", 25.8f, 1.3f, 30f);
+            Put("wooden_bucket_01", 26.6f, 0.9f, 0f);
+            // Zar Ustası köşesi
+            Put("wine_barrel_01", 45.9f, 1.1f, 40f);
+            Put("wooden_crate_01", 44.2f, 0.8f, 5f);
+            // Zindan kapısının iki yanında fenerler
+            Put("wooden_lantern_01", 45.4f, 10.3f, 20f, false);
+            Put("wooden_lantern_01", 45.4f, 15.7f, -15f, false);
+            // Giriş
+            Put("wine_barrel_01", 4.0f, 8.8f, 0f);
+            // Kostüm odası
+            Put("wicker_basket_01", 10.8f, 19.2f, 10f);
+            Put("wooden_stool_02", 11.8f, 19.3f, 60f);
+            Put("wooden_lantern_01", 19.3f, 12.8f, 0f, false);
+            Put("wooden_candlestick", 13.6f, 19.5f, 0f, false);
+            Put("wooden_candlestick", 16.4f, 19.5f, 0f, false);
+            // Kilitli niş
+            Put("wooden_candlestick", 5.6f, 5.6f, 0f, false);
+            Put("wooden_candlestick", 10.4f, 5.6f, 0f, false);
+            Put("wooden_lantern_01", 6.0f, 7.3f, 0f, false);
         }
 
         // ------------------------------------------------------------------ Yeni karakterler
@@ -965,6 +1042,10 @@ namespace BrokenDice.EditorTools
             if (so.FindProperty("socketMaterial").objectReferenceValue == null) so.FindProperty("socketMaterial").objectReferenceValue = socket;
             if (so.FindProperty("emptyMaterial").objectReferenceValue == null) so.FindProperty("emptyMaterial").objectReferenceValue = empty;
             if (so.FindProperty("shardMaterial").objectReferenceValue == null) so.FindProperty("shardMaterial").objectReferenceValue = shard;
+            if (so.FindProperty("socketPrefab").objectReferenceValue == null)
+                so.FindProperty("socketPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>(KitPath + "Models/Esyalar/Parca_Yuvasi.fbx");
+            if (so.FindProperty("shardPrefab").objectReferenceValue == null)
+                so.FindProperty("shardPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>(KitPath + "Models/Esyalar/Parca_Kristal.fbx");
             if (so.FindProperty("vfxLibrary").objectReferenceValue == null)
             {
                 string[] guids = AssetDatabase.FindAssets("t:VfxLibrary");
@@ -1011,9 +1092,9 @@ namespace BrokenDice.EditorTools
             root.transform.position = position;
             root.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
 
-            Box("Pillar_L", root.transform, new Vector3(-1.5f, 1.75f, 0f), new Vector3(0.6f, 3.5f, 0.6f), frame);
-            Box("Pillar_R", root.transform, new Vector3(1.5f, 1.75f, 0f), new Vector3(0.6f, 3.5f, 0.6f), frame);
-            Box("Lintel", root.transform, new Vector3(0f, 3.7f, 0f), new Vector3(3.6f, 0.5f, 0.6f), frame);
+            HideIfKit(Box("Pillar_L", root.transform, new Vector3(-1.5f, 1.75f, 0f), new Vector3(0.6f, 3.5f, 0.6f), frame));
+            HideIfKit(Box("Pillar_R", root.transform, new Vector3(1.5f, 1.75f, 0f), new Vector3(0.6f, 3.5f, 0.6f), frame));
+            HideIfKit(Box("Lintel", root.transform, new Vector3(0f, 3.7f, 0f), new Vector3(3.6f, 0.5f, 0.6f), frame));
 
             GameObject plane = GameObject.CreatePrimitive(PrimitiveType.Cube);
             plane.name = "Glow";
@@ -1023,7 +1104,16 @@ namespace BrokenDice.EditorTools
             plane.transform.localScale = new Vector3(2.4f, 3.4f, 0.1f);
             plane.GetComponent<MeshRenderer>().sharedMaterial = glow;
 
-            Label(root.transform, "ZİNDAN GİRİŞİ", "", 4.6f);
+            // Kemerli taş kapı; ışıyan yüzeyi kemer biçiminde, portal malzemesiyle
+            GameObject arch = KitAvailable ? Kit("Esyalar/Zindan_Kapisi", Vector3.zero, 0f, root.transform) : null;
+            if (arch != null)
+            {
+                plane.GetComponent<MeshRenderer>().enabled = false;
+                foreach (MeshRenderer r in arch.GetComponentsInChildren<MeshRenderer>())
+                    if (r.name.EndsWith("_Isik")) r.sharedMaterial = glow;
+            }
+
+            Label(root.transform, "ZİNDAN GİRİŞİ", "", arch != null ? 5.5f : 4.6f);
 
             DungeonPortal portal = root.AddComponent<DungeonPortal>();
             SerializedObject so = new SerializedObject(portal);

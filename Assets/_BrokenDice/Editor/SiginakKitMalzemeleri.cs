@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEngine;
@@ -21,11 +22,12 @@ namespace BrokenDice.EditorTools
 
         private struct Tanim
         {
-            public string Ad, Renk, Doku;
+            public string Ad, Renk, Doku, Klasor;
             public float Metal, Puruzsuzluk;
-            public Tanim(string ad, string renk, string doku, float metal, float puruzsuzluk)
+            public bool Seffaf;
+            public Tanim(string ad, string renk, string doku, float metal, float puruzsuzluk, string klasor = "", bool seffaf = false)
             {
-                Ad = ad; Renk = renk; Doku = doku; Metal = metal; Puruzsuzluk = puruzsuzluk;
+                Ad = ad; Renk = renk; Doku = doku; Metal = metal; Puruzsuzluk = puruzsuzluk; Klasor = klasor; Seffaf = seffaf;
             }
         }
 
@@ -46,18 +48,40 @@ namespace BrokenDice.EditorTools
             new Tanim("BD_Altin",      "#E8B84A", null,    0.75f, 0.6f),
             new Tanim("BD_Bronz",      "#5A4A3A", null,    0.6f,  0.45f),
             new Tanim("BD_Lacivert",   "#2B3266", null,    0f,    0.4f),
+            new Tanim("BD_Demir",      "#5B5755", "Demir", 0f,    1f),
+            new Tanim("BD_Saman",      "#C9A45C", "Saman", 0f,    0.6f),
+            new Tanim("BD_Cuval",      "#A88A5C", "Cuval", 0f,    0.5f),
+            new Tanim("BD_Parca_Kakma", "#1A1A22", null,   0f,    0.5f),
+            new Tanim("BD_Portal_Isik", "#7A40FF", null,   0f,    0.8f),
         };
+
+        /// <summary>Tema tanımları + Textures/Hazir altındaki Poly Haven modellerinin malzemeleri (renk dokudan gelir).</summary>
+        private static List<Tanim> TumTanimlar()
+        {
+            var liste = new List<Tanim>(Tanimlar);
+            if (!AssetDatabase.IsValidFolder(DokuYolu + "Hazir")) return liste;
+            foreach (var guid in AssetDatabase.FindAssets("_Albedo t:Texture2D", new[] { DokuYolu + "Hazir" }))
+            {
+                string ad = Path.GetFileNameWithoutExtension(AssetDatabase.GUIDToAssetPath(guid));
+                if (!ad.EndsWith("_Albedo")) continue;
+                ad = ad.Substring(0, ad.Length - "_Albedo".Length);
+                bool cam = ad.EndsWith("_glass");
+                liste.Add(new Tanim(ad, "#FFFFFF", "Hazir/" + ad, 0f, 1f, "Hazir/", cam));
+            }
+            return liste;
+        }
 
         [MenuItem("Broken Dice/Geliştirici/Sığınak Seti: Malzemeleri Kur", priority = 4)]
         public static void Kur()
         {
             DokulariAyarla();
             var shader = Shader.Find("Universal Render Pipeline/Lit");
-            foreach (var t in Tanimlar)
+            var tanimlar = TumTanimlar();
+            foreach (var t in tanimlar)
                 MalzemeKur(t, shader);
             AssetDatabase.SaveAssets();
-            int modelSayisi = ModelleriBagla();
-            Debug.Log($"[Broken Dice] Sığınak seti: {Tanimlar.Length} malzeme kuruldu, {modelSayisi} model bağlandı.");
+            int modelSayisi = ModelleriBagla(tanimlar);
+            Debug.Log($"[Broken Dice] Sığınak seti: {tanimlar.Count} malzeme kuruldu, {modelSayisi} model bağlandı.");
         }
 
         private static void DokulariAyarla()
@@ -86,11 +110,11 @@ namespace BrokenDice.EditorTools
 
         private static void MalzemeKur(Tanim t, Shader shader)
         {
-            string yol = MalzemeYolu + t.Ad + ".mat";
+            string yol = MalzemeYolu + t.Klasor + t.Ad + ".mat";
             var mat = AssetDatabase.LoadAssetAtPath<Material>(yol);
             if (mat == null)
             {
-                Directory.CreateDirectory(MalzemeYolu);
+                Directory.CreateDirectory(MalzemeYolu + t.Klasor);
                 mat = new Material(shader) { name = t.Ad };
                 AssetDatabase.CreateAsset(mat, yol);
             }
@@ -112,8 +136,12 @@ namespace BrokenDice.EditorTools
             mat.SetFloat("_Metallic", t.Metal);
             mat.SetFloat("_Smoothness", t.Puruzsuzluk);
 
-            Texture2D Doku(string tur) =>
-                t.Doku == null ? null : AssetDatabase.LoadAssetAtPath<Texture2D>(DokuYolu + t.Doku + "_" + tur + ".png");
+            Texture2D Doku(string tur)
+            {
+                if (t.Doku == null) return null;
+                var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(DokuYolu + t.Doku + "_" + tur + ".png");
+                return tex != null ? tex : AssetDatabase.LoadAssetAtPath<Texture2D>(DokuYolu + t.Doku + "_" + tur + ".jpg");
+            }
             var albedo = Doku("Albedo");
             var normal = Doku("Normal");
             var ms = Doku("MetalPuruz");
@@ -128,10 +156,30 @@ namespace BrokenDice.EditorTools
             mat.SetFloat("_OcclusionStrength", 0.8f);
             mat.SetFloat("_SmoothnessTextureChannel", 0f); // pürüzsüzlük: metal haritasının alfası
 
+            SeffafAyarla(mat, t.Seffaf);
             Anahtar(mat, "_NORMALMAP", normal != null);
             Anahtar(mat, "_METALLICSPECGLOSSMAP", ms != null);
             Anahtar(mat, "_OCCLUSIONMAP", ao != null);
             EditorUtility.SetDirty(mat);
+        }
+
+        /// <summary>Fener camı gibi yarı saydam malzemeler (URP Lit, alfa karışımı).</summary>
+        private static void SeffafAyarla(Material mat, bool seffaf)
+        {
+            mat.SetFloat("_Surface", seffaf ? 1f : 0f);
+            mat.SetFloat("_Blend", 0f);
+            mat.SetFloat("_SrcBlend", seffaf ? (float)UnityEngine.Rendering.BlendMode.SrcAlpha : (float)UnityEngine.Rendering.BlendMode.One);
+            mat.SetFloat("_DstBlend", seffaf ? (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha : (float)UnityEngine.Rendering.BlendMode.Zero);
+            mat.SetFloat("_ZWrite", seffaf ? 0f : 1f);
+            mat.SetOverrideTag("RenderType", seffaf ? "Transparent" : "Opaque");
+            mat.renderQueue = seffaf ? (int)UnityEngine.Rendering.RenderQueue.Transparent : -1;
+            Anahtar(mat, "_SURFACE_TYPE_TRANSPARENT", seffaf);
+            if (seffaf)
+            {
+                Color c = mat.GetColor("_BaseColor");
+                c.a = 0.35f;
+                mat.SetColor("_BaseColor", c);
+            }
         }
 
         private static void Anahtar(Material mat, string anahtar, bool acik)
@@ -140,7 +188,7 @@ namespace BrokenDice.EditorTools
             else mat.DisableKeyword(anahtar);
         }
 
-        private static int ModelleriBagla()
+        private static int ModelleriBagla(List<Tanim> tanimlar)
         {
             int sayi = 0;
             foreach (var guid in AssetDatabase.FindAssets("t:Model", new[] { ModelYolu.TrimEnd('/') }))
@@ -152,9 +200,9 @@ namespace BrokenDice.EditorTools
                 if (imp.importNormals != ModelImporterNormals.Import) { imp.importNormals = ModelImporterNormals.Import; degisti = true; }
                 if (imp.importTangents != ModelImporterTangents.CalculateMikk) { imp.importTangents = ModelImporterTangents.CalculateMikk; degisti = true; }
                 var mevcut = imp.GetExternalObjectMap();
-                foreach (var t in Tanimlar)
+                foreach (var t in tanimlar)
                 {
-                    var mat = AssetDatabase.LoadAssetAtPath<Material>(MalzemeYolu + t.Ad + ".mat");
+                    var mat = AssetDatabase.LoadAssetAtPath<Material>(MalzemeYolu + t.Klasor + t.Ad + ".mat");
                     var kimlik = new AssetImporter.SourceAssetIdentifier(typeof(Material), t.Ad);
                     if (mevcut.TryGetValue(kimlik, out var bagli) && bagli == mat) continue;
                     imp.AddRemap(kimlik, mat);

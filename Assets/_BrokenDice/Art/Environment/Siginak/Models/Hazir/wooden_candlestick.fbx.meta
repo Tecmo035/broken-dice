@@ -1,0 +1,261 @@
+fileFormatVersion: 2
+guid: 811447ee52b76c347bedd650a7bfae86
+ModelImporter:
+  serializedVersion: 24300
+  internalIDToNameTable: []
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BD_Ahsap
+    second: {fileID: 2100000, guid: 1b9a3d39a3e8b884795b4c818c2c1962, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BD_Ahsap_Koyu
+    second: {fileID: 2100000, guid: adfdb12a4ae8f6348b1feced1a99b65f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BD_Altin
+    second: {fileID: 2100000, guid: d425c175b44b8ba4492c9af0120c3e74, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BD_Bronz
+    second: {fileID: 2100000, guid: 7a7c2aff926f72546859fc9c51331a4d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BD_Cuval
+    second: {fileID: 2100000, guid: 17cebb3853659424aba82cf67bdabe7c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BD_Demir
+    second: {fileID: 2100000, guid: f31616499b291c441aee8e3e8088863c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BD_Harc
+    second: {fileID: 2100000, guid: d8c30471feec78c4f965daa61abb0a24, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BD_Kapak
+    second: {fileID: 2100000, guid: e6d535eb322e02f4495fd9b098b2759c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BD_Lacivert
+    second: {fileID: 2100000, guid: 87a18c1eabbcbaa4aaf44bd6cf5b86e8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BD_Parca_Kakma
+    second: {fileID: 2100000, guid: 6f3ed43a7f1bab94eb676e43a30f5872, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BD_Portal_Isik
+    second: {fileID: 2100000, guid: 68b6daebda604554fa2d2ba7f5fad1b3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BD_Saman
+    second: {fileID: 2100000, guid: cdfa41b70ab6a844daecc00a9a9ab8fc, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BD_Tas_Acik
+    second: {fileID: 2100000, guid: 33219172dfed417489070ddb7a37a7ef, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BD_Tas_Kaide
+    second: {fileID: 2100000, guid: 642ae1570c778d94eada08dcfe6d5d4c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BD_Tas_Koyu
+    second: {fileID: 2100000, guid: b14783a674ff2464cbca5bf68534d933, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BD_Tas_Orta
+    second: {fileID: 2100000, guid: 511cf8d7ed365f74692243a1107367f3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BD_Zemin_Acik
+    second: {fileID: 2100000, guid: e87d013eda936374a8152e50f97875fd, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BD_Zemin_Koyu
+    second: {fileID: 2100000, guid: 6005b94b7c980b44194d2b01e0c36011, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BD_Zemin_Orta
+    second: {fileID: 2100000, guid: c6081a97a3840394999f31b99a9ee8f3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: PH_cross_pein_hammer
+    second: {fileID: 2100000, guid: 4d9014bdd08476a4fb5358b13299ef28, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: PH_treasure_chest
+    second: {fileID: 2100000, guid: 8581a51e0a2ed2c43805ee9eb84cfc0d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: PH_wicker_basket_01
+    second: {fileID: 2100000, guid: b652ad516d00ffc4fae2fea957006809, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: PH_wine_barrel_01
+    second: {fileID: 2100000, guid: 3e778dbc19d3f464185193bd20576018, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: PH_wooden_bucket_01
+    second: {fileID: 2100000, guid: ec49f02b12b9c434a985e8b35a2fce7c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: PH_wooden_candlestick
+    second: {fileID: 2100000, guid: 9667b0be32bd82b409ec1624cfe5894f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: PH_wooden_crate_01
+    second: {fileID: 2100000, guid: 06e042892aa215b41a026348eec12913, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: PH_wooden_crate_02
+    second: {fileID: 2100000, guid: f9e35a90a716fd84296cad9b670cd799, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: PH_wooden_lantern_01
+    second: {fileID: 2100000, guid: ef2fa550245ea894e94e4ee018d89552, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: PH_wooden_lantern_01_glass
+    second: {fileID: 2100000, guid: ba0452f7f8344a749a67eaf55a73e891, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: PH_wooden_stool_02
+    second: {fileID: 2100000, guid: 874a01a23597129499660736cc01f93b, type: 2}
+  materials:
+    materialImportMode: 2
+    materialName: 0
+    materialSearch: 1
+    materialLocation: 1
+    searchTexturesGlobally: 0
+  animations:
+    legacyGenerateAnimations: 4
+    bakeSimulation: 0
+    resampleCurves: 1
+    optimizeGameObjects: 0
+    removeConstantScaleCurves: 0
+    motionNodeName: 
+    animationImportErrors: 
+    animationImportWarnings: 
+    animationRetargetingWarnings: 
+    animationDoRetargetingWarnings: 0
+    importAnimatedCustomProperties: 0
+    importConstraints: 0
+    animationCompression: 1
+    animationRotationError: 0.5
+    animationPositionError: 0.5
+    animationScaleError: 0.5
+    animationWrapMode: 0
+    extraExposedTransformPaths: []
+    extraUserProperties: []
+    clipAnimations: []
+    isReadable: 0
+  meshes:
+    lODScreenPercentages: []
+    globalScale: 1
+    meshCompression: 0
+    addColliders: 0
+    useSRGBMaterialColor: 1
+    sortHierarchyByName: 1
+    importPhysicalCameras: 1
+    importVisibility: 1
+    importBlendShapes: 1
+    importCameras: 1
+    importLights: 1
+    nodeNameCollisionStrategy: 1
+    fileIdsGeneration: 2
+    swapUVChannels: 0
+    generateSecondaryUV: 0
+    useFileUnits: 1
+    keepQuads: 0
+    weldVertices: 1
+    bakeAxisConversion: 0
+    preserveHierarchy: 0
+    skinWeightsMode: 0
+    maxBonesPerVertex: 4
+    minBoneWeight: 0.001
+    optimizeBones: 1
+    generateMeshLods: 0
+    meshLodGenerationFlags: 0
+    maximumMeshLod: -1
+    meshOptimizationFlags: -1
+    indexFormat: 0
+    secondaryUVAngleDistortion: 8
+    secondaryUVAreaDistortion: 15.000001
+    secondaryUVHardAngle: 88
+    secondaryUVMarginMethod: 1
+    secondaryUVMinLightmapResolution: 40
+    secondaryUVMinObjectScale: 1
+    secondaryUVPackMargin: 4
+    useFileScale: 1
+    strictVertexDataChecks: 0
+  tangentSpace:
+    normalSmoothAngle: 60
+    normalImportMode: 0
+    tangentImportMode: 3
+    normalCalculationMode: 4
+    legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0
+    blendShapeNormalImportMode: 1
+    normalSmoothingSource: 0
+  referencedClips: []
+  importAnimation: 1
+  humanDescription:
+    serializedVersion: 3
+    human: []
+    skeleton: []
+    armTwist: 0.5
+    foreArmTwist: 0.5
+    upperLegTwist: 0.5
+    legTwist: 0.5
+    armStretch: 0.05
+    legStretch: 0.05
+    feetSpacing: 0
+    globalScale: 1
+    rootMotionBoneName: 
+    hasTranslationDoF: 0
+    hasExtraRoot: 0
+    skeletonHasParents: 1
+  lastHumanDescriptionAvatarSource: {instanceID: 0}
+  autoGenerateAvatarMappingIfUnspecified: 1
+  animationType: 2
+  humanoidOversampling: 1
+  avatarSetup: 0
+  addHumanoidExtraRootOnlyWhenUsingAvatar: 1
+  importBlendShapeDeformPercent: 1
+  remapMaterialsIfMaterialImportModeIsNone: 0
+  additionalBone: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
