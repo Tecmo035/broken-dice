@@ -41,7 +41,8 @@ namespace BrokenDice.Audio
         NpcKatildi,     // kurtarılan NPC Sığınak'a katıldı
         ParcaYerlesme,  // parça sunaktaki yuvasına oturdu
         SatinAlma,      // Kırıntı harcandı (Sığınak alışverişi)
-        Reddedildi      // yapılamayan işlem (yetersiz Kırıntı, kilitli kart)
+        Reddedildi,     // yapılamayan işlem (yetersiz Kırıntı, kilitli kart)
+        KorSevme        // Sığınak'ta Kor (tilki) sevildi
     }
 
     /// <summary>

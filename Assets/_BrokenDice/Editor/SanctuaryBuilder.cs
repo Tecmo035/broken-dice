@@ -66,10 +66,10 @@ namespace BrokenDice.EditorTools
             Npc("Tuccar", "TÜCCAR", "Kalıcı eşyalar", SanctuaryRole.Merchant, Grid(24.5f, 21.5f), 20f, npcMerchant, core.accent);
             Portal(Grid(46.3f, 13f), -90f, doorMat, portalMat);
 
-            // Sonra eklenecek karakterlerin yerleri (model ve davranış NPC görevinde gelecek)
-            Marker("Yer_Kor", Grid(33.5f, 16f));
-            Marker("Yer_FisiltiRuhu", Grid(15f, 16.5f));
-            Marker("Yer_MaskeliYabanci", Grid(8f, 6.5f));
+            // Yeni karakterler (model yok: yer tutucu şekiller, model gelince "Gorunus" altı değişir)
+            Fox(Grid(33.5f, 16f));
+            WhisperSpirit(Grid(15f, 16.5f));
+            MaskedStranger(Grid(8f, 6.5f));
 
             GameObject player = (GameObject)PrefabUtility.InstantiatePrefab(playerPrefab);
             player.transform.position = Grid(5.5f, 10f) + Vector3.up * 0.05f;
@@ -568,11 +568,206 @@ namespace BrokenDice.EditorTools
             Box("Ors_Uc", root, new Vector3(0.75f, 0.88f, 0f), new Vector3(0.4f, 0.18f, 0.3f), accent);
         }
 
-        /// <summary>İleride eklenecek karakter için boş yer işareti (sahnede görünmez).</summary>
-        private static void Marker(string name, Vector3 position)
+        // ------------------------------------------------------------------ Yeni karakterler
+
+        /// <summary>Kor (tilki): salonun ortasında, Tanrısal Zar'ın yanında dolaşır; sevilebilir.</summary>
+        private static void Fox(Vector3 position)
         {
-            GameObject go = new GameObject(name);
-            go.transform.position = position;
+            Material fur = DevArenaBuilder.GetOrCreateMaterial("GB_NPC_Kor", new Color(0.95f, 0.45f, 0.12f));
+            Material white = DevArenaBuilder.GetOrCreateMaterial("GB_NPC_Kor_Beyaz", new Color(0.95f, 0.92f, 0.86f));
+            Material dark = DevArenaBuilder.GetOrCreateMaterial("GB_NPC_Kor_Koyu", new Color(0.12f, 0.09f, 0.08f));
+
+            GameObject root = new GameObject("NPC_Kor");
+            root.transform.position = position;
+            Transform visual = new GameObject("Gorunus").transform;
+            visual.SetParent(root.transform, false);
+
+            // Yer tutucu tilki: gövde, baş, burun, kulaklar, bacaklar, kuyruk (collider yok: oyuncuyu itmez)
+            Part("Govde", visual, new Vector3(0f, 0.38f, 0f), new Vector3(0.42f, 0.34f, 0.8f), fur);
+            Part("Gogus", visual, new Vector3(0f, 0.34f, 0.3f), new Vector3(0.3f, 0.26f, 0.22f), white);
+            Part("Bas", visual, new Vector3(0f, 0.62f, 0.45f), new Vector3(0.36f, 0.3f, 0.32f), fur);
+            Part("Burun", visual, new Vector3(0f, 0.57f, 0.66f), new Vector3(0.16f, 0.13f, 0.18f), white);
+            Part("BurunUcu", visual, new Vector3(0f, 0.6f, 0.76f), new Vector3(0.06f, 0.06f, 0.04f), dark);
+            Part("Kulak_Sol", visual, new Vector3(-0.11f, 0.84f, 0.42f), new Vector3(0.1f, 0.18f, 0.06f), dark);
+            Part("Kulak_Sag", visual, new Vector3(0.11f, 0.84f, 0.42f), new Vector3(0.1f, 0.18f, 0.06f), dark);
+            for (int i = 0; i < 4; i++)
+            {
+                float x = i % 2 == 0 ? -0.13f : 0.13f;
+                float z = i < 2 ? 0.25f : -0.25f;
+                Part("Bacak_" + i, visual, new Vector3(x, 0.12f, z), new Vector3(0.09f, 0.24f, 0.09f), dark);
+            }
+            Transform tail = new GameObject("Kuyruk").transform;
+            tail.SetParent(visual, false);
+            tail.localPosition = new Vector3(0f, 0.45f, -0.4f);
+            Part("Kuyruk_Govde", tail, new Vector3(0f, 0.05f, -0.28f), new Vector3(0.2f, 0.2f, 0.55f), fur);
+            Part("Kuyruk_Uc", tail, new Vector3(0f, 0.08f, -0.6f), new Vector3(0.16f, 0.16f, 0.16f), white);
+
+            Label(root.transform, "KOR", "", 1.6f);
+
+            FoxCompanion fox = root.AddComponent<FoxCompanion>();
+            SerializedObject so = new SerializedObject(fox);
+            so.FindProperty("displayName").stringValue = "Kor";
+            so.FindProperty("actionVerb").stringValue = "Sev";
+            so.FindProperty("radius").floatValue = 1.8f;
+            so.FindProperty("visual").objectReferenceValue = visual;
+            so.FindProperty("tail").objectReferenceValue = tail;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>Fısıltı Ruhu: kostüm odasında süzülen hikâye anlatıcısı.</summary>
+        private static void WhisperSpirit(Vector3 position)
+        {
+            Material glow = DevArenaBuilder.GetOrCreateMaterial("GB_NPC_FisiltiRuhu", new Color(0.55f, 0.75f, 0.95f), new Color(0.35f, 0.6f, 1f) * 1.2f);
+            GameObject root = new GameObject("NPC_FisiltiRuhu");
+            root.transform.position = position;
+            root.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+
+            // Yerden yüksekte süzülen, yavaşça inip kalkan ruh (yer tutucu)
+            Transform visual = new GameObject("Gorunus").transform;
+            visual.SetParent(root.transform, false);
+            visual.localPosition = new Vector3(0f, 0.5f, 0f);
+            Billboard bob = visual.gameObject.AddComponent<Billboard>();
+            SetBool(bob, "faceCamera", false);
+            SetFloat(bob, "bobAmount", 0.25f);
+            GameObject body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            body.name = "Govde";
+            Object.DestroyImmediate(body.GetComponent<Collider>());
+            body.transform.SetParent(visual, false);
+            body.transform.localPosition = new Vector3(0f, 0.9f, 0f);
+            body.transform.localScale = new Vector3(0.7f, 0.8f, 0.7f);
+            body.GetComponent<MeshRenderer>().sharedMaterial = glow;
+            Material eyes = DevArenaBuilder.GetOrCreateMaterial("GB_NPC_FisiltiRuhu_Goz", new Color(0.08f, 0.12f, 0.25f));
+            Part("Goz_Sol", visual, new Vector3(-0.12f, 1.2f, 0.33f), new Vector3(0.1f, 0.14f, 0.06f), eyes);
+            Part("Goz_Sag", visual, new Vector3(0.12f, 1.2f, 0.33f), new Vector3(0.1f, 0.14f, 0.06f), eyes);
+
+            Light light = new GameObject("Isik").AddComponent<Light>();
+            light.transform.SetParent(root.transform, false);
+            light.transform.localPosition = new Vector3(0f, 1.6f, 0f);
+            light.type = LightType.Point;
+            light.color = new Color(0.5f, 0.7f, 1f);
+            light.range = 5f;
+            light.intensity = 1.5f;
+
+            Label(root.transform, "FISILTI RUHU", "Hikâyeler · Kostümler yakında", 2.9f);
+
+            SanctuaryTalker talker = root.AddComponent<SanctuaryTalker>();
+            SetTalker(talker, "Fısıltı Ruhu", "FISILTI RUHU", 2.6f,
+                new[]
+                {
+                    Stage(1,
+                        "Şşş... Korkma, Elçi. Ben sadece bir fısıltıyım; bu Sığınak kadar eskiyim.",
+                        "Tanrısal Zar bir zamanlar bütündü. Her yüzü bir diyarı ayakta tutardı.",
+                        "Kırıldığında parçaları diyarlara saçıldı. Şimdi her birini bir canavar bekliyor.",
+                        "Parçaları topla. Sunak onları hatırlıyor, sen de hatırlayacaksın.",
+                        "Bu oda eskiden bir giyinme odasıydı. Kıyafetler bir gün geri dönecek; şimdilik sadece toz var."),
+                    Stage(4,
+                        "Eğitmen'i buldun demek. İki yüz yıldır kapısını kilitleyip kendi kendine ders anlatıyordu.",
+                        "Mahzen'in derinlerinde başka kayıp ruhlar da var. Kimi kapıyı kendisi kilitler, kimi kilitlenir."),
+                    Stage(6,
+                        "Tüccar da geldi. Fiyatlarına bakma; o da iki yüz yıldır müşteri bekliyordu."),
+                    Stage(10,
+                        "Peygamber'le karşılaştın. Kendine peygamber diyen herkes gibi o da zarı okuyabildiğini sanıyor.",
+                        "Asıl yüzü Yıkık Katedral'de saklı. O güne kadar daha çok parça toplaman gerek.",
+                        "Zar Ustası'na iyi bak. Senin için duvarı yıktı; bunu kolay kolay kimseye yapmaz."),
+                    Stage(19,
+                        "Çürük Orman'ın kokusu hâlâ üstünde. Sunak parlıyor; parçalar birbirini çağırıyor."),
+                },
+                new[]
+                {
+                    "Rüzgâr yok ama perdeler kıpırdıyor... O benim.",
+                    "Kıyafet mi? Yakında, Elçi. Terzi henüz yolda.",
+                    "Zar her atıldığında bir şey hatırlarım. Çoğu zaman ne olduğunu unuturum.",
+                    "Kor'u sevdin mi bugün? Sevmezsen küser.",
+                });
+        }
+
+        /// <summary>Maskeli Yabancı: kilitli nişte, parmaklıkların arkasından ipucu verir.</summary>
+        private static void MaskedStranger(Vector3 position)
+        {
+            Material cloak = DevArenaBuilder.GetOrCreateMaterial("GB_NPC_MaskeliYabanci", new Color(0.16f, 0.14f, 0.2f));
+            Material mask = DevArenaBuilder.GetOrCreateMaterial("GB_NPC_Maske", new Color(0.92f, 0.9f, 0.84f));
+            Material eyes = DevArenaBuilder.GetOrCreateMaterial("GB_NPC_Maske_Goz", new Color(0.6f, 0.2f, 0.9f), new Color(0.6f, 0.2f, 1f) * 2f);
+
+            GameObject root = new GameObject("NPC_MaskeliYabanci");
+            root.transform.position = position;
+            root.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            Transform visual = new GameObject("Gorunus").transform;
+            visual.SetParent(root.transform, false);
+
+            GameObject body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            body.name = "Pelerin";
+            body.transform.SetParent(visual, false);
+            body.transform.localPosition = new Vector3(0f, 1f, 0f);
+            body.GetComponent<MeshRenderer>().sharedMaterial = cloak;
+            Part("Maske", visual, new Vector3(0f, 1.55f, 0.42f), new Vector3(0.42f, 0.5f, 0.12f), mask);
+            Part("Goz_Sol", visual, new Vector3(-0.1f, 1.62f, 0.49f), new Vector3(0.08f, 0.05f, 0.03f), eyes);
+            Part("Goz_Sag", visual, new Vector3(0.1f, 1.62f, 0.49f), new Vector3(0.08f, 0.05f, 0.03f), eyes);
+
+            Label(root.transform, "MASKELİ YABANCI", "İpuçları", 2.7f);
+
+            SanctuaryTalker talker = root.AddComponent<SanctuaryTalker>();
+            SetTalker(talker, "Maskeli Yabancı", "MASKELİ YABANCI", 3.2f,
+                new[]
+                {
+                    Stage(1,
+                        "Parmaklıklara bu kadar yaklaşma. Neden burada olduğumu ben de bilmiyorum.",
+                        "Ama sana bir şey söyleyebilirim: zarlarını geri çağırmayı unutan Elçi'nin eli boş kalır.",
+                        "Git şimdi. Konuşacak çok vaktimiz olacak."),
+                    Stage(4,
+                        "Kilitli kapılar her zaman kötü haber değildir. Bazen arkasında bir dost bekler."),
+                    Stage(10,
+                        "Peygamber'in iki yüzü var. İkincisini gördüğünde bir adım geri çekilmeyi bil."),
+                },
+                new[]
+                {
+                    "Saldırı tuşunu basılı tut. Ağır atış daha uzağa gider ve çevresine de vurur.",
+                    "Yerdeki uyarı dolduğu an saldırı gelir. Dolmadan dışına çık.",
+                    "Zarın en yüksek yüzü gelirse vuruş kritik olur. Büyük zar, büyük umut.",
+                    "Kaçınma hakların sınırlı. Hepsini bir anda harcayan, sonra koşamaz.",
+                    "Çatlak zar gördüğünde çabuk topla; sonsuza kadar beklemez.",
+                    "Öfke barın dolunca seni bekler. Kalabalık bir odaya saklamak iyi fikirdir.",
+                });
+        }
+
+        private static SanctuaryTalkerStage Stage(int fromDungeon, params string[] lines) => new SanctuaryTalkerStage { fromDungeon = fromDungeon, lines = lines };
+
+        private struct SanctuaryTalkerStage
+        {
+            public int fromDungeon;
+            public string[] lines;
+        }
+
+        private static void SetTalker(SanctuaryTalker talker, string displayName, string speaker, float radius, SanctuaryTalkerStage[] stages, string[] idle)
+        {
+            SerializedObject so = new SerializedObject(talker);
+            so.FindProperty("displayName").stringValue = displayName;
+            so.FindProperty("actionVerb").stringValue = "Konuş";
+            so.FindProperty("radius").floatValue = radius;
+            so.FindProperty("speakerName").stringValue = speaker;
+            SerializedProperty list = so.FindProperty("stages");
+            list.arraySize = stages.Length;
+            for (int i = 0; i < stages.Length; i++)
+            {
+                SerializedProperty e = list.GetArrayElementAtIndex(i);
+                e.FindPropertyRelative("fromDungeon").intValue = stages[i].fromDungeon;
+                SetStrings(e.FindPropertyRelative("lines"), stages[i].lines);
+            }
+            SetStrings(so.FindProperty("idleLines"), idle);
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void SetStrings(SerializedProperty array, string[] values)
+        {
+            array.arraySize = values.Length;
+            for (int i = 0; i < values.Length; i++) array.GetArrayElementAtIndex(i).stringValue = values[i];
+        }
+
+        /// <summary>Collider'sız görünüş parçası (yer tutucu karakterler için).</summary>
+        private static GameObject Part(string name, Transform parent, Vector3 position, Vector3 scale, Material material)
+        {
+            GameObject part = Box(name, parent, position, scale, material);
+            Object.DestroyImmediate(part.GetComponent<Collider>());
+            return part;
         }
 
         // ------------------------------------------------------------------ Parça Sunağı ve demo sonu
