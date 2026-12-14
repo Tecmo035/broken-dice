@@ -31,18 +31,18 @@ namespace BrokenDice.EditorTools
             }
         }
 
-        // Renk teması (sRGB). Dokulu malzemelerde pürüzsüzlük, doku alfasının çarpanıdır.
+        // Renk teması (sRGB): mahzen grisi taş, sıcak ahşap ve altın eşyalar öne çıksın diye. Dokulu malzemelerde pürüzsüzlük, doku alfasının çarpanıdır.
         private static readonly Tanim[] Tanimlar =
         {
-            new Tanim("BD_Tas_Acik",   "#CDBB9F", "Tas",   0f,    0.9f),
-            new Tanim("BD_Tas_Orta",   "#AE9A80", "Tas",   0f,    0.9f),
-            new Tanim("BD_Tas_Koyu",   "#8A7865", "Tas",   0f,    0.9f),
-            new Tanim("BD_Tas_Kaide",  "#5E5249", "Tas",   0f,    0.9f),
-            new Tanim("BD_Kapak",      "#B9AE9C", "Tas",   0f,    1f),
-            new Tanim("BD_Harc",       "#2E2724", "Zemin", 0f,    0.6f),
-            new Tanim("BD_Zemin_Acik", "#B4A792", "Zemin", 0f,    1f),
-            new Tanim("BD_Zemin_Orta", "#978A77", "Zemin", 0f,    1f),
-            new Tanim("BD_Zemin_Koyu", "#77695A", "Zemin", 0f,    1f),
+            new Tanim("BD_Tas_Acik",   "#B3ADA3", "Tas",   0f,    0.9f),
+            new Tanim("BD_Tas_Orta",   "#98918A", "Tas",   0f,    0.9f),
+            new Tanim("BD_Tas_Koyu",   "#7A736C", "Tas",   0f,    0.9f),
+            new Tanim("BD_Tas_Kaide",  "#57514C", "Tas",   0f,    0.9f),
+            new Tanim("BD_Kapak",      "#ADA89F", "Tas",   0f,    1f),
+            new Tanim("BD_Harc",       "#34322F", "Zemin", 0f,    0.6f),
+            new Tanim("BD_Zemin_Acik", "#807D78", "Zemin", 0f,    1f),
+            new Tanim("BD_Zemin_Orta", "#75726D", "Zemin", 0f,    1f),
+            new Tanim("BD_Zemin_Koyu", "#6A6762", "Zemin", 0f,    1f),
             new Tanim("BD_Ahsap",      "#6B4428", "Ahsap", 0f,    0.55f),
             new Tanim("BD_Ahsap_Koyu", "#40271A", "Ahsap", 0f,    0.5f),
             new Tanim("BD_Altin",      "#E8B84A", null,    0.75f, 0.6f),

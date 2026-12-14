@@ -79,6 +79,14 @@ namespace BrokenDice.EditorTools
 
             DevArenaBuilder.AddCameraAndUI(player.transform, hudPrefab);
             Camera.main.backgroundColor = new Color(0.03f, 0.03f, 0.06f);
+            // Sığınak savaşsız bir merkez: kamera daha yakın, eşyalar ve karakterler okunur olsun
+            var rig = Camera.main.GetComponent<BrokenDice.CameraSystem.IsometricCameraRig>();
+            if (rig != null)
+            {
+                var rigSo = new SerializedObject(rig);
+                rigSo.FindProperty("orthographicSize").floatValue = SanctuaryOrthoSize;
+                rigSo.ApplyModifiedPropertiesWithoutUndo();
+            }
             PrefabUtility.InstantiatePrefab(uiPrefab);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -496,6 +504,10 @@ namespace BrokenDice.EditorTools
         // Blender'da üretilen Sığınak seti (Modeller_Cevre/Siginak). Modellerin çarpışması yoktur;
         // gri kutular çarpışma için kalır, sadece görünmez olur.
         private const string KitPath = "Assets/_BrokenDice/Art/Environment/Siginak/";
+        // İzometrik uzaklıkta okunsunlar diye eşyalar gerçek ölçüden biraz büyük kurulur
+        private const float PropScale = 1.3f;
+        private const float DecorScale = 1.35f;
+        private const float SanctuaryOrthoSize = 6.5f;
         private static Transform kitRoot;
         private static System.Random kitRng;
         // Duvar uç noktaları (yarım kare hassasiyetinde) → orada biten en yüksek duvar
@@ -710,6 +722,7 @@ namespace BrokenDice.EditorTools
         {
             Transform root = new GameObject("EgitimKuklasi").transform;
             root.position = position;
+            root.localScale = Vector3.one * PropScale;
             HideIfKit(Box("Direk", root, new Vector3(0f, 0.9f, 0f), new Vector3(0.25f, 1.8f, 0.25f), wood));
             HideIfKit(Box("Govde", root, new Vector3(0f, 1.3f, 0f), new Vector3(0.6f, 0.8f, 0.4f), body));
             HideIfKit(Box("Kollar", root, new Vector3(0f, 1.45f, 0f), new Vector3(1.3f, 0.18f, 0.18f), wood));
@@ -729,6 +742,7 @@ namespace BrokenDice.EditorTools
         {
             Transform root = new GameObject("Ors").transform;
             root.position = position;
+            root.localScale = Vector3.one * PropScale;
             HideIfKit(Box("Kutuk", root, new Vector3(0f, 0.35f, 0f), new Vector3(0.9f, 0.7f, 0.9f), stone));
             HideIfKit(Box("Ors_Govde", root, new Vector3(0f, 0.85f, 0f), new Vector3(1.3f, 0.3f, 0.55f), accent));
             HideIfKit(Box("Ors_Uc", root, new Vector3(0.75f, 0.88f, 0f), new Vector3(0.4f, 0.18f, 0.3f), accent));
@@ -745,8 +759,9 @@ namespace BrokenDice.EditorTools
         {
             Quaternion rot = Quaternion.Euler(0f, yaw, 0f);
             Transform root = new GameObject("TuccarTezgahi").transform;
-            root.position = merchant + rot * new Vector3(0f, 0f, 1.15f);
+            root.position = merchant + rot * new Vector3(0f, 0f, 1.3f);
             root.rotation = rot;
+            root.localScale = Vector3.one * 1.15f;
             HideIfKit(Box("Carpisma", root, new Vector3(0f, 0.5f, 0f), new Vector3(2.4f, 1f, 0.8f), wood));
             if (KitAvailable) Kit("Esyalar/Tuccar_Tezgahi", Vector3.zero, 0f, root);
         }
@@ -760,7 +775,9 @@ namespace BrokenDice.EditorTools
             void Put(string model, float col, float row, float yaw, bool solid = true)
             {
                 GameObject go = Kit("Hazir/" + model, Grid(col, row), yaw, root);
-                if (go == null || !solid) return;
+                if (go == null) return;
+                go.transform.localScale = Vector3.one * DecorScale;
+                if (!solid) return;
                 Bounds b = new Bounds(go.transform.position, Vector3.zero);
                 foreach (Renderer r in go.GetComponentsInChildren<Renderer>()) b.Encapsulate(r.bounds);
                 BoxCollider c = go.AddComponent<BoxCollider>();
@@ -769,26 +786,24 @@ namespace BrokenDice.EditorTools
                 c.size = new Vector3(Mathf.Abs(c.size.x), Mathf.Abs(c.size.y), Mathf.Abs(c.size.z));
             }
             // Tüccar köşesi
-            Put("treasure_chest", 22.2f, 23.0f, 8f);
-            Put("wooden_crate_01", 20.9f, 23.3f, 0f);
-            Put("wine_barrel_01", 27.3f, 23.2f, 15f);
+            Put("treasure_chest", 22.5f, 23.0f, 8f);
+            Put("wooden_crate_01", 20.9f, 22.7f, 0f);
+            Put("wine_barrel_01", 27.1f, 23.2f, 15f);
             Put("wine_barrel_01", 28.6f, 23.2f, 70f);
-            Put("wicker_basket_01", 21.3f, 21.9f, 25f);
+            Put("wicker_basket_01", 22.0f, 21.6f, 25f);
             // Eğitmen köşesi
             Put("wooden_crate_02", 21.0f, 0.9f, 90f);
             Put("wooden_stool_02", 25.8f, 1.3f, 30f);
-            Put("wooden_bucket_01", 26.6f, 0.9f, 0f);
+            Put("wooden_bucket_01", 26.9f, 0.9f, 0f);
             // Zar Ustası köşesi
             Put("wine_barrel_01", 45.9f, 1.1f, 40f);
-            Put("wooden_crate_01", 44.2f, 0.8f, 5f);
+            Put("wooden_crate_01", 43.9f, 0.8f, 5f);
             // Zindan kapısının iki yanında fenerler
             Put("wooden_lantern_01", 45.4f, 10.3f, 20f, false);
             Put("wooden_lantern_01", 45.4f, 15.7f, -15f, false);
-            // Giriş
-            Put("wine_barrel_01", 4.0f, 8.8f, 0f);
             // Kostüm odası
             Put("wicker_basket_01", 10.8f, 19.2f, 10f);
-            Put("wooden_stool_02", 11.8f, 19.3f, 60f);
+            Put("wooden_stool_02", 12.1f, 19.3f, 60f);
             Put("wooden_lantern_01", 19.3f, 12.8f, 0f, false);
             Put("wooden_candlestick", 13.6f, 19.5f, 0f, false);
             Put("wooden_candlestick", 16.4f, 19.5f, 0f, false);
