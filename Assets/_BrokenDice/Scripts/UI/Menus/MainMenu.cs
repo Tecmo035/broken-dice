@@ -5,14 +5,16 @@ using UnityEngine.SceneManagement;
 namespace BrokenDice.UI
 {
     /// <summary>
-    /// Ana menü (MainMenu sahnesi): Devam Et (kayıt varsa) · Yeni Oyun · Ayarlar · Oyundan Çık.
-    /// Yeni Oyun kayıt varsa önce onay ister; ayarlar silinmez. Her iki yol da Sığınak'a götürür.
+    /// Ana menü (MainMenu sahnesi): Devam Et (son oynanan yuvada kayıt varsa) · Kayıt Yuvaları · Ayarlar · Oyundan Çık.
+    /// Kayıt Yuvaları 4 yuvayı yan yana kartlar olarak gösterir: dolu yuva devam eder, boş yuva yeni oyun başlatır.
+    /// Ayarlar kayıttan bağımsızdır, silinmez. Oyun her zaman Sığınak'ta başlar.
     /// </summary>
     public class MainMenu : MonoBehaviour
     {
         [SerializeField] private string sanctuaryScene = PauseMenu.SanctuaryScene;
 
         private MenuPanel panel;
+        private SaveSlotScreen slots;
 
         private void Start()
         {
@@ -20,46 +22,40 @@ namespace BrokenDice.UI
             Time.timeScale = 1f;
             panel = MenuPanel.Create("MainMenuCanvas", 10, false);
             panel.transform.SetParent(transform, false);
+            slots = SaveSlotScreen.Create(transform, 11);
             ShowMain();
         }
 
         private void ShowMain()
         {
+            slots.Close();
             panel.Clear();
             panel.SetTitle("BROKEN DICE", "Sonsuz yüzlü zarın kırık parçaları");
-            bool hasSave = System.IO.File.Exists(SaveSystem.FilePath);
-            if (hasSave) panel.AddButton("Devam Et", Continue);
-            panel.AddButton("Yeni Oyun", () =>
-            {
-                if (hasSave) ConfirmNewGame();
-                else NewGame();
-            });
+            int active = SaveSystem.ActiveSlot;
+            if (SaveSystem.HasSave(active)) panel.AddButton($"Devam Et  <size=70%><color=#8a7f6a>(Yuva {active + 1})</color></size>", () => PlaySlot(active));
+            panel.AddButton("Kayıt Yuvaları", ShowSlots);
             panel.AddButton("Ayarlar", () => SettingsMenu.Populate(panel, ShowMain));
             panel.AddButton("Oyundan Çık", Quit);
             panel.OnBack = null;
             panel.Show();
         }
 
-        private void ConfirmNewGame()
+        private void ShowSlots()
         {
-            panel.Clear();
-            panel.SetTitle("YENİ OYUN", "Kayıtlı ilerlemen silinecek (Kırıntılar, statlar, zarlar, eşyalar, açılan bölümler).");
-            panel.AddButton("Vazgeç", ShowMain);
-            panel.AddButton("Sil ve başla", NewGame);
-            panel.OnBack = ShowMain;
-            panel.Show();
+            panel.Hide();
+            slots.Open(PlaySlot, ShowMain);
         }
 
-        private void Continue()
+        /// <summary>Dolu yuva kaldığı yerden devam eder, boş yuva yeni oyun başlatır.</summary>
+        private void PlaySlot(int slot)
         {
-            SaveSystem.Load();
-            LoadSanctuary();
-        }
-
-        private void NewGame()
-        {
-            SaveSystem.Delete();
-            SaveSystem.Save();
+            bool existed = SaveSystem.HasSave(slot);
+            SaveSystem.SelectSlot(slot);
+            if (!existed)
+            {
+                SaveSystem.Delete();
+                SaveSystem.Save();
+            }
             LoadSanctuary();
         }
 

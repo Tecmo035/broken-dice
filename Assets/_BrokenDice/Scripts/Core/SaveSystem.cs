@@ -13,11 +13,15 @@ namespace BrokenDice.Core
     /// Kaydedilenler: Kırıntı, statlar, açılan zindanlar, geri alınan yüzler ve Yüz Güçleri,
     /// zarlar (sayı + her birinin yüzü), sahip olunan ve takılı kalıcı eşyalar.
     /// Kaydetme anları: Sığınak'ta her satın alma/ekran kapanışı, zindan bitişi, ölüm ve oyundan çıkış.
-    /// Dosya: Application.persistentDataPath/brokendice_save.json
+    /// 4 kayıt yuvası vardır; dosya: Application.persistentDataPath/brokendice_save_N.json (N = 1–4).
+    /// Son oynanan yuva PlayerPrefs'te tutulur. Tek dosyalı eski kayıt ilk açılışta 1. yuvaya taşınır.
     /// </summary>
     public static class SaveSystem
     {
-        private const string FileName = "brokendice_save.json";
+        /// <summary>Kayıt yuvası sayısı.</summary>
+        public const int SlotCount = 4;
+        private const string LegacyFileName = "brokendice_save.json";
+        private const string SlotPrefKey = "bd_save_slot";
         private const int Version = 2; // 2: Parça Sunağı animasyonları ve demo sonu bayrağı
 
         [Serializable]
@@ -50,17 +54,118 @@ namespace BrokenDice.Core
             public List<int> dieFaces = new List<int>();
             public List<string> ownedRelics = new List<string>();
             public List<string> equippedRelics = new List<string>();
+            /// <summary>Toplam oynama süresi (sn; ana menü ve duraklatma sayılmaz). Eski kayıtlarda yok → 0.</summary>
+            public float playSeconds;
         }
 
-        public static string FilePath => Path.Combine(Application.persistentDataPath, FileName);
+        /// <summary>Kayıt yuvasının ekranda gösterilen özeti.</summary>
+        public class SlotSummary
+        {
+            public bool exists;
+            /// <summary>Dosya var ama okunamadı.</summary>
+            public bool corrupt;
+            public int currency;
+            /// <summary>Açık en ileri bölüm: dünya ve dünyadaki sırası (ör. 1-5).</summary>
+            public int world, level;
+            public int diceCount;
+            public int shardCount;
+            public int npcCount;
+            public float playSeconds;
+            public DateTime lastSaved;
+        }
+
+        /// <summary>Şu an oynanan yuva (0–3).</summary>
+        public static int ActiveSlot { get; private set; }
+
+        public static string SlotPath(int slot) => Path.Combine(Application.persistentDataPath, $"brokendice_save_{slot + 1}.json");
+        public static string FilePath => SlotPath(ActiveSlot);
+        public static bool HasSave(int slot) => File.Exists(SlotPath(slot));
         public static bool Loaded { get; private set; }
+
+        /// <summary>Bu yuvadaki toplam oynama süresi (kayıtla birlikte saklanır).</summary>
+        public static float PlaySeconds { get; set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Initialize()
         {
+            MigrateLegacyFile();
+            ActiveSlot = Mathf.Clamp(PlayerPrefs.GetInt(SlotPrefKey, 0), 0, SlotCount - 1);
             Load();
-            Application.quitting -= Save;
-            Application.quitting += Save;
+            Application.quitting -= SaveOnQuit;
+            Application.quitting += SaveOnQuit;
+        }
+
+        /// <summary>Çıkışta sadece başlatılmış (dosyası olan) yuva yazılır; boş yuva kendiliğinden dolmaz.</summary>
+        private static void SaveOnQuit()
+        {
+            if (File.Exists(FilePath)) Save();
+        }
+
+        /// <summary>Göç: tek dosyalı eski kayıt 1. yuvaya taşınır.</summary>
+        private static void MigrateLegacyFile()
+        {
+            string legacy = Path.Combine(Application.persistentDataPath, LegacyFileName);
+            try
+            {
+                if (File.Exists(legacy) && !File.Exists(SlotPath(0)))
+                {
+                    File.Move(legacy, SlotPath(0));
+                    Debug.Log("[Broken Dice] Eski kayıt 1. yuvaya taşındı.");
+                }
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[Broken Dice] Eski kayıt taşınamadı: " + e.Message);
+            }
+        }
+
+        /// <summary>Yuvayı etkin yapar ve kaydını yükler (yuva boşsa her şey başlangıca döner).</summary>
+        public static void SelectSlot(int slot)
+        {
+            ActiveSlot = Mathf.Clamp(slot, 0, SlotCount - 1);
+            PlayerPrefs.SetInt(SlotPrefKey, ActiveSlot);
+            PlayerPrefs.Save();
+            Load();
+        }
+
+        /// <summary>Yuvanın kaydını siler. Etkin yuvaysa oyun durumu da başlangıca döner.</summary>
+        public static void DeleteSlot(int slot)
+        {
+            if (slot == ActiveSlot)
+            {
+                Delete();
+                return;
+            }
+            try { if (File.Exists(SlotPath(slot))) File.Delete(SlotPath(slot)); }
+            catch (Exception e) { Debug.LogWarning("[Broken Dice] Kayıt silinemedi: " + e.Message); }
+        }
+
+        /// <summary>Yuvanın özetini dosyadan okur (oyun durumunu değiştirmez).</summary>
+        public static SlotSummary ReadSummary(int slot)
+        {
+            SlotSummary summary = new SlotSummary();
+            string path = SlotPath(slot);
+            if (!File.Exists(path)) return summary;
+            summary.exists = true;
+            try
+            {
+                summary.lastSaved = File.GetLastWriteTime(path);
+                SaveData d = JsonUtility.FromJson<SaveData>(File.ReadAllText(path));
+                if (d == null) { summary.corrupt = true; return summary; }
+                int perWorld = d.dungeonsPerWorld > 0 ? d.dungeonsPerWorld : CurrentPerWorld;
+                summary.currency = d.currency;
+                summary.world = WorldGenerator.WorldOf(d.highestUnlocked, perWorld);
+                summary.level = WorldGenerator.IndexInWorld(d.highestUnlocked, perWorld);
+                summary.diceCount = d.dieFaces != null ? d.dieFaces.Count : 0;
+                summary.shardCount = d.shards != null ? d.shards.Count : 0;
+                summary.npcCount = d.foundNpcs != null ? d.foundNpcs.Count : 0;
+                summary.playSeconds = d.playSeconds;
+            }
+            catch (Exception)
+            {
+                summary.corrupt = true;
+            }
+            return summary;
         }
 
         public static void Save()
@@ -92,6 +197,7 @@ namespace BrokenDice.Core
                     vitality = PlayerStats.Vitality,
                     vitalityDiceGranted = PlayerStats.VitalityDiceGranted,
                     dieFaces = new List<int>(Loadout.DieFaces),
+                    playSeconds = PlaySeconds,
                 };
                 foreach (BoonDefinition p in GameProgress.FacePowers) if (p != null) d.facePowers.Add(p.name);
                 foreach (BoonDefinition p in GameProgress.ChosenFacePowers) if (p != null) d.chosenFacePowers.Add(p.name);
@@ -135,6 +241,7 @@ namespace BrokenDice.Core
                 layoutMigrated = true;
             }
 
+            PlaySeconds = d.playSeconds;
             Currency.Load(d.currency);
             PlayerStats.Load(d.strength, d.agility, d.intellect, d.vitality);
             PlayerStats.LoadVitalityDiceGranted(d.vitalityDiceGranted);
@@ -208,6 +315,7 @@ namespace BrokenDice.Core
 
         private static void ResetState()
         {
+            PlaySeconds = 0f;
             Currency.Load(0);
             PlayerStats.Reset();
             GameProgress.Reset();
