@@ -378,16 +378,20 @@ namespace BrokenDice.EditorTools
             Transform walls = new GameObject("Duvarlar").transform;
             walls.SetParent(root, false);
 
+            // ---- Modüler çevre seti: gri kutular görünmez çarpışma olarak kalır, görüntü modellerden gelir
+            BeginKit(root);
+
             // ---- Zemin (üst yüzey y = 0; parçalar üst üste binmez, z-fighting olmaz)
             Floor(floors, "Salon_Kuzey", 20f, 0f, 47f, 12f, floor);
             Floor(floors, "Salon_KuzeyBati", 15f, CornerRadius, 20f, 12f, floor);
-            // Yuvarlak köşe: her satırda yay içinde kalan kısım
+            // Yuvarlak köşe: her satırda yay içinde kalan kısım (karolar aşağıda tek tek)
             for (int r = 0; r < (int)CornerRadius; r++)
             {
                 float dy = CornerRadius - (r + 0.5f);
                 float inset = CornerRadius - Mathf.Sqrt(CornerRadius * CornerRadius - dy * dy);
-                Floor(floors, "Salon_Kose_" + r, 15f + inset, r, 20f, r + 1f, floor);
+                Floor(floors, "Salon_Kose_" + r, 15f + inset, r, 20f, r + 1f, floor, false);
             }
+            CornerTiles();
             Floor(floors, "Salon_Guney", 20f, 12f, 47f, 24f, floor);
             Floor(floors, "Koridor", 3f, 8f, 15f, 12f, floor);
             Floor(floors, "KilitliNis", 5f, 5f, 11f, 8f, cover);
@@ -399,7 +403,7 @@ namespace BrokenDice.EditorTools
             WallV(walls, "Salon_DoguDuvar", 47f, 0f, 24f, WallTall, wall);
             WallH(walls, "Salon_GuneyDuvar_Bati", 20f, 23f, 24f, WallLow, wall);
             WallH(walls, "Salon_GuneyDuvar_Dogu", 26f, 47f, 24f, WallLow, wall);
-            WallH(walls, "DukkanKapisi_Esik", 23f, 26f, 24f, WallLow, wall);   // dükkân kapısı süs: geçit yok
+            WallH(walls, "DukkanKapisi_Esik", 23f, 26f, 24f, WallLow, wall, false);   // dükkân kapısı süs: geçit yok, görüntüsü kapı
             WallV(walls, "Salon_BatiDuvar_Kuzey", 15f, CornerRadius, 8f, WallLow, wall);
             WallV(walls, "Salon_BatiDuvar_Guney", 20f, 20f, 24f, WallLow, wall);
             CornerArc(walls, wall);
@@ -407,7 +411,7 @@ namespace BrokenDice.EditorTools
             // Koridorun kuzey duvarı salon girişinin önünde kalır: orta yükseklik, görüşü kapatmasın
             WallH(walls, "Koridor_KuzeyDuvar_Bati", 3f, 5f, 8f, WallMid, wall);
             WallH(walls, "Koridor_KuzeyDuvar_Dogu", 11f, 15f, 8f, WallMid, wall);
-            WallV(walls, "Koridor_BatiDuvar", 3f, 8f, 12f, WallLow, wall);     // giriş kapısı süs
+            WallV(walls, "Koridor_BatiDuvar", 3f, 8f, 12f, WallLow, wall, false);     // giriş kapısı süs: görüntüsü kapı
             WallH(walls, "Koridor_GuneyDuvar", 3f, 10f, 12f, WallLow, wall);
 
             WallV(walls, "Nis_BatiDuvar", 5f, 5f, 8f, WallLow, wall);
@@ -423,19 +427,22 @@ namespace BrokenDice.EditorTools
             WallV(walls, "Kostum_DoguDuvar_Kuzey", 20f, 12f, 15f, WallMid, wall);
             WallV(walls, "Kostum_DoguDuvar_Guney", 20f, 18f, 20f, WallMid, wall);  // satır 15–18: salon kapısı
 
-            // Kapı işaretleri (sarı şerit) ve süs kapılar
+            // Duvar uçlarına ve köşelere sütunlar (birleşim yerlerini kapatır)
+            PlacePillars();
+
+            // Kapı işaretleri (sarı şerit) ve süs kapılar; kapının ön yüzü kameraya (güneybatıya) bakar
             DoorStrip(root, "Kapi_KoridorKostum", Grid(12.5f, 12f), new Vector3(3f, 0.02f, 0.5f), accent);
             DoorStrip(root, "Kapi_KostumSalon", Grid(20f, 16.5f), new Vector3(0.5f, 0.02f, 3f), accent);
             DoorStrip(root, "Kapi_KoridorSalon", Grid(15f, 10f), new Vector3(0.5f, 0.02f, 4f), accent);
-            DoorFrame(root, "GirisKapisi", Grid(3f, 10f), 90f, 4f, door, accent);
-            DoorFrame(root, "DukkanKapisi", Grid(24.5f, 24f), 0f, 3f, door, accent);
+            DoorFrame(root, "GirisKapisi", Grid(3f, 10f), -90f);
+            DoorFrame(root, "DukkanKapisi", Grid(24.5f, 24f), 180f);
 
             // Kilitli niş: Maskeli Yabancı bulunana kadar parmaklıkla kapalı
             Transform gate = new GameObject("Nis_KilitliParmaklik").transform;
             gate.SetParent(root, false);
             for (int i = 0; i < 7; i++)
-                Box("Parmaklik_" + i, gate, Grid(5f + i, 8f) + new Vector3(0f, 1f, 0f), new Vector3(0.15f, 2f, 0.15f), door);
-            Box("Parmaklik_Ust", gate, Grid(8f, 8f) + new Vector3(0f, 2f, 0f), new Vector3(6.2f, 0.2f, 0.2f), door);
+                Box("Parmaklik_" + i, gate, Grid(5f + i, 8f) + new Vector3(0f, 1f, 0f), new Vector3(0.15f, 2f, 0.15f), KitMaterial("BD_Bronz", door));
+            Box("Parmaklik_Ust", gate, Grid(8f, 8f) + new Vector3(0f, 2f, 0f), new Vector3(6.2f, 0.2f, 0.2f), KitMaterial("BD_Bronz", door));
             Box("Parmaklik_Engel", gate, Grid(8f, 8f) + new Vector3(0f, 1f, 0f), new Vector3(6f, 2f, 0.2f), door).GetComponent<MeshRenderer>().enabled = false;
 
             foreach (Transform t in root.GetComponentsInChildren<Transform>())
@@ -474,30 +481,176 @@ namespace BrokenDice.EditorTools
             AddShardAltar(altar);
         }
 
-        /// <summary>Kare dikdörtgenini kaplayan zemin parçası (üst yüzey y = 0).</summary>
-        private static void Floor(Transform parent, string name, float col0, float row0, float col1, float row1, Material material)
+        // ------------------------------------------------------------------ Modüler çevre seti
+
+        // Blender'da üretilen Sığınak seti (Modeller_Cevre/Siginak). Modellerin çarpışması yoktur;
+        // gri kutular çarpışma için kalır, sadece görünmez olur.
+        private const string KitPath = "Assets/_BrokenDice/Art/Environment/Siginak/";
+        private static Transform kitRoot;
+        private static System.Random kitRng;
+        // Duvar uç noktaları (yarım kare hassasiyetinde) → orada biten en yüksek duvar
+        private static readonly Dictionary<Vector2Int, float> pillarPoints = new Dictionary<Vector2Int, float>();
+
+        private static void BeginKit(Transform root)
+        {
+            kitRoot = new GameObject("Gorunus").transform;
+            kitRoot.SetParent(root, false);
+            kitRng = new System.Random(1903);
+            pillarPoints.Clear();
+        }
+
+        /// <summary>Setten bir modeli yerleştirir (prefab bağlantısı korunur). Model yoksa uyarır, gri kutu görünür kalır.</summary>
+        private static GameObject Kit(string model, Vector3 position, float yaw, Transform parent = null)
+        {
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(KitPath + "Models/" + model + ".fbx");
+            if (prefab == null)
+            {
+                Debug.LogWarning("[Broken Dice] Sığınak modeli bulunamadı: " + model);
+                return null;
+            }
+            GameObject go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            go.transform.SetParent(parent != null ? parent : kitRoot, false);
+            go.transform.localPosition = position;
+            go.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            return go;
+        }
+
+        private static Material KitMaterial(string name, Material fallback)
+        {
+            Material m = AssetDatabase.LoadAssetAtPath<Material>(KitPath + "Materials/" + name + ".mat");
+            return m != null ? m : fallback;
+        }
+
+        private static bool KitAvailable => AssetDatabase.LoadAssetAtPath<GameObject>(KitPath + "Models/Duvar_Yuksek_2m.fbx") != null;
+
+        /// <summary>Gri kutuyu görünmez çarpışmaya çevirir (set yoksa görünür bırakır).</summary>
+        private static void HideIfKit(GameObject box)
+        {
+            if (KitAvailable) box.GetComponent<MeshRenderer>().enabled = false;
+        }
+
+        private static string HeightName(float height) => height >= 3f ? "Yuksek" : height >= 1.2f ? "Orta" : "Alcak";
+
+        /// <summary>Kare dikdörtgenini kaplayan zemin: görünmez çarpışma kutusu (üst yüzey y = 0), altında koyu derz ve karolar.</summary>
+        private static void Floor(Transform parent, string name, float col0, float row0, float col1, float row1, Material material, bool tiles = true)
         {
             Vector3 a = Grid(col0, row0);
             Vector3 b = Grid(col1, row1);
             Vector3 c = (a + b) * 0.5f;
-            Box(name, parent, new Vector3(c.x, -0.5f, c.z), new Vector3(Mathf.Abs(b.x - a.x), 1f, Mathf.Abs(b.z - a.z)), material);
+            Vector3 size = new Vector3(Mathf.Abs(b.x - a.x), 1f, Mathf.Abs(b.z - a.z));
+            GameObject box = Box(name, parent, new Vector3(c.x, -0.5f, c.z), size, material);
+            if (!KitAvailable) return;
+            HideIfKit(box);
+            // Karoların arasından görünen koyu derz
+            GameObject derz = Box(name + "_Derz", kitRoot, new Vector3(c.x, -0.13f, c.z), new Vector3(size.x, 0.16f, size.z), KitMaterial("BD_Harc", material));
+            Object.DestroyImmediate(derz.GetComponent<Collider>());
+            if (tiles) TileRect(Mathf.RoundToInt(col0), Mathf.RoundToInt(row0), Mathf.RoundToInt(col1), Mathf.RoundToInt(row1));
+        }
+
+        /// <summary>Dikdörtgeni 2x2 karolarla döşer, tek kalan sıra/sütunu 1x1 ile tamamlar.</summary>
+        private static void TileRect(int col0, int row0, int col1, int row1)
+        {
+            string[] variants = { "Zemin_Karo_2x2_A", "Zemin_Karo_2x2_B", "Zemin_Karo_2x2_C" };
+            for (int r = row0; r < row1; r += 2)
+            {
+                for (int c = col0; c < col1; c += 2)
+                {
+                    bool fullW = c + 2 <= col1, fullH = r + 2 <= row1;
+                    if (fullW && fullH)
+                    {
+                        string model = kitRng.NextDouble() < 0.04 ? "Zemin_Karo_2x2_Zar" : variants[kitRng.Next(variants.Length)];
+                        Kit(model, Grid(c + 1f, r + 1f), 90f * kitRng.Next(4));
+                        continue;
+                    }
+                    for (int dr = 0; dr < (fullH ? 2 : 1); dr++)
+                        for (int dc = 0; dc < (fullW ? 2 : 1); dc++)
+                            Kit("Zemin_Karo_1x1", Grid(c + dc + 0.5f, r + dr + 0.5f), 90f * kitRng.Next(4));
+                }
+            }
+        }
+
+        /// <summary>Yuvarlak köşedeki karolar: merkezi yayın içinde kalan 1x1 kareler (kalan boşluğu derz doldurur).</summary>
+        private static void CornerTiles()
+        {
+            if (!KitAvailable) return;
+            for (int r = 0; r < (int)CornerRadius; r++)
+                for (int c = 15; c < 20; c++)
+                {
+                    float dx = 20f - (c + 0.5f), dy = CornerRadius - (r + 0.5f);
+                    if (Mathf.Sqrt(dx * dx + dy * dy) <= CornerRadius - 0.3f)
+                        Kit("Zemin_Karo_1x1", Grid(c + 0.5f, r + 0.5f), 90f * kitRng.Next(4));
+                }
         }
 
         /// <summary>Yatay (doğu-batı) duvar: satır çizgisi üzerinde sütun col0'dan col1'e. Uçlar köşeleri kapatacak kadar uzar.</summary>
-        private static void WallH(Transform parent, string name, float col0, float col1, float row, float height, Material material)
+        private static void WallH(Transform parent, string name, float col0, float col1, float row, float height, Material material, bool visual = true)
         {
             Vector3 c = (Grid(col0, row) + Grid(col1, row)) * 0.5f;
-            Box(name, parent, new Vector3(c.x, height * 0.5f, c.z), new Vector3(Mathf.Abs(col1 - col0) + WallThickness, height, WallThickness), material);
+            GameObject box = Box(name, parent, new Vector3(c.x, height * 0.5f, c.z), new Vector3(Mathf.Abs(col1 - col0) + WallThickness, height, WallThickness), material);
+            HideIfKit(box);
+            WallPieces(col0, row, col1 - col0, true, height, visual);
         }
 
         /// <summary>Dikey (kuzey-güney) duvar: sütun çizgisi üzerinde satır row0'dan row1'e.</summary>
-        private static void WallV(Transform parent, string name, float col, float row0, float row1, float height, Material material)
+        private static void WallV(Transform parent, string name, float col, float row0, float row1, float height, Material material, bool visual = true)
         {
             Vector3 c = (Grid(col, row0) + Grid(col, row1)) * 0.5f;
-            Box(name, parent, new Vector3(c.x, height * 0.5f, c.z), new Vector3(WallThickness, height, Mathf.Abs(row1 - row0) + WallThickness), material);
+            GameObject box = Box(name, parent, new Vector3(c.x, height * 0.5f, c.z), new Vector3(WallThickness, height, Mathf.Abs(row1 - row0) + WallThickness), material);
+            HideIfKit(box);
+            WallPieces(col, row0, row1 - row0, false, height, visual);
         }
 
-        /// <summary>Salonun yuvarlak kuzeybatı köşesi: çeyrek çember, kısa düz parçalarla.</summary>
+        /// <summary>Duvarı 2 m ve 1 m parçalarla doldurur; iki ucu sütun noktası olarak kaydeder.</summary>
+        private static void WallPieces(float col, float row, float length, bool horizontal, float height, bool visual)
+        {
+            if (!KitAvailable) return;
+            AddPillarPoint(col, row, height);
+            AddPillarPoint(horizontal ? col + length : col, horizontal ? row : row + length, height);
+            if (!visual) return;
+            int n = Mathf.RoundToInt(length);
+            int twos = n / 2;
+            bool one = n % 2 == 1;
+            int oneAt = one ? kitRng.Next(twos + 1) : -1;
+            string h = HeightName(height);
+            float x = 0f;
+            for (int i = 0; i <= twos; i++)
+            {
+                if (i == oneAt)
+                {
+                    PlaceWall("Duvar_" + h + "_1m", col, row, x + 0.5f, horizontal);
+                    x += 1f;
+                }
+                if (i < twos)
+                {
+                    PlaceWall("Duvar_" + h + "_2m", col, row, x + 1f, horizontal);
+                    x += 2f;
+                }
+            }
+        }
+
+        private static void PlaceWall(string model, float col, float row, float along, bool horizontal)
+        {
+            Vector3 p = horizontal ? Grid(col + along, row) : Grid(col, row + along);
+            Kit(model, p, horizontal ? 0f : 90f);
+        }
+
+        private static void AddPillarPoint(float col, float row, float height)
+        {
+            Vector2Int key = new Vector2Int(Mathf.RoundToInt(col * 2f), Mathf.RoundToInt(row * 2f));
+            float old;
+            if (!pillarPoints.TryGetValue(key, out old) || height > old) pillarPoints[key] = height;
+        }
+
+        private static void PlacePillars()
+        {
+            if (!KitAvailable) return;
+            Transform group = new GameObject("Sutunlar").transform;
+            group.SetParent(kitRoot, false);
+            foreach (KeyValuePair<Vector2Int, float> p in pillarPoints)
+                Kit("Sutun_" + HeightName(p.Value), Grid(p.Key.x * 0.5f, p.Key.y * 0.5f), 0f, group);
+        }
+
+        /// <summary>Salonun yuvarlak kuzeybatı köşesi: çarpışma için kısa düz parçalar, görüntü için iki yarım yay modeli.</summary>
         private static void CornerArc(Transform parent, Material material)
         {
             const int segments = 6;
@@ -515,34 +668,34 @@ namespace BrokenDice.EditorTools
                 GameObject seg = Box("Salon_Kose_Duvar_" + i, parent, new Vector3(mid.x, height * 0.5f, mid.z), new Vector3(length, height, WallThickness), material);
                 seg.transform.localRotation = Quaternion.LookRotation(Vector3.Cross(Vector3.up, p1 - p0).normalized);
                 seg.transform.localScale = new Vector3(length, height, WallThickness);
+                HideIfKit(seg);
             }
+            if (!KitAvailable) return;
+            // Yay modeli Unity'de merkezin güneybatı çeyreğini kaplar (180°–225°); döndürülerek kuzey (90°–135°) ve batı (135°–180°) yarıları kurulur
+            Kit("Duvar_Yuksek_YuvarlakKose_R5_45", pivot, 90f);
+            Kit("Duvar_Orta_YuvarlakKose_R5_45", pivot, 45f);
+            AddPillarPoint(20f, 0f, WallTall);
+            AddPillarPoint(15f, CornerRadius, WallMid);
+            float a = Mathf.PI * 0.75f;
+            Kit("Sutun_Yuksek", pivot + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * CornerRadius, 45f);
         }
 
         /// <summary>Zemine gömülü ince sarı kapı şeridi (planda sarı kapılar).</summary>
         private static void DoorStrip(Transform parent, string name, Vector3 position, Vector3 size, Material material)
         {
-            GameObject strip = Box(name, parent, position + new Vector3(0f, size.y * 0.5f, 0f), size, material);
+            GameObject strip = Box(name, parent, position + new Vector3(0f, size.y * 0.5f, 0f), size, KitMaterial("BD_Altin", material));
             Object.DestroyImmediate(strip.GetComponent<Collider>());
         }
 
-        /// <summary>Süs kapı: iki sütun, üst kiriş ve koyu kapı yüzeyi (geçit yok, arkası duvar).</summary>
-        private static void DoorFrame(Transform parent, string name, Vector3 position, float yaw, float width, Material frame, Material accent)
+        /// <summary>Süs kapı: kemerli ahşap kapı modeli (geçit yok; arkasındaki duvar çarpışmayı sağlar). Modelin ön yüzü +Z'dir.</summary>
+        private static void DoorFrame(Transform parent, string name, Vector3 position, float yaw)
         {
             Transform root = new GameObject(name).transform;
             root.SetParent(parent, false);
             root.localPosition = position;
-            root.localRotation = Quaternion.Euler(0f, yaw, 0f);
-            const float h = 2.6f;
-            Box("Sutun_Sol", root, new Vector3(-width * 0.5f, h * 0.5f, 0f), new Vector3(0.4f, h, 0.6f), frame);
-            Box("Sutun_Sag", root, new Vector3(width * 0.5f, h * 0.5f, 0f), new Vector3(0.4f, h, 0.6f), frame);
-            Box("Kiris", root, new Vector3(0f, h + 0.15f, 0f), new Vector3(width + 0.4f, 0.3f, 0.6f), frame);
-            GameObject panel = Box("Kapi", root, new Vector3(0f, h * 0.5f, 0f), new Vector3(width - 0.4f, h, 0.2f), frame);
-            Object.DestroyImmediate(panel.GetComponent<Collider>());
-            GameObject trim = Box("Isik", root, new Vector3(0f, 0.03f, 0.4f), new Vector3(width - 0.4f, 0.06f, 0.3f), accent);
-            Object.DestroyImmediate(trim.GetComponent<Collider>());
+            Kit("Kapi_Kemerli", Vector3.zero, yaw, root);
         }
 
-        /// <summary>Eğitmen'in yanındaki eğitim kuklası (direk + kollar).</summary>
         private static void TrainingDummy(Vector3 position, Material body, Material wood)
         {
             Transform root = new GameObject("EgitimKuklasi").transform;
