@@ -108,7 +108,8 @@ namespace BrokenDice.UI
             Keyboard kb = Keyboard.current;
             Gamepad pad = Gamepad.current;
             Mouse mouse = Mouse.current;
-            return (kb != null && (kb.eKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame))
+            return BrokenDice.Core.KeyBindings.WasPressed(BrokenDice.Core.BindAction.Etkilesim)
+                || (kb != null && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame))
                 || (pad != null && (pad.buttonSouth.wasPressedThisFrame || pad.buttonWest.wasPressedThisFrame))
                 || (mouse != null && mouse.leftButton.wasPressedThisFrame);
         }

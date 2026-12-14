@@ -48,7 +48,13 @@ namespace BrokenDice.UI
             text = tmp;
             built = true;
             Refresh(true);
+            // Tuş ataması değişince ipucu yazısı yenilenir
+            GameSettings.Changed += OnSettingsChanged;
         }
+
+        private void OnDestroy() => GameSettings.Changed -= OnSettingsChanged;
+
+        private void OnSettingsChanged() => Refresh(true);
 
         private void Update()
         {
@@ -64,7 +70,9 @@ namespace BrokenDice.UI
             string k(string key) => $"<color=#f2c24f>{key}</color>";
             text.text = lastPad
                 ? $"{k("RT")} zar at (tut: ağır)   {k("LT")} geri çağır\n{k("A")} dash   {k("X")} etkileşim   {k("Y")} öfke   {k("Start")} menü"
-                : $"{k("Sol tık")} zar at (tut: ağır)   {k("Sağ tık / Q")} geri çağır\n{k("Space")} dash   {k("E")} etkileşim   {k("F")} öfke   {k("Esc")} menü";
+                : $"{k("Sol tık")} zar at (tut: ağır)   {k("Sağ tık / " + KeyBindings.DisplayName(BindAction.GeriCagirma))} geri çağır\n"
+                  + $"{k(KeyBindings.DisplayName(BindAction.Kacinma))} dash   {k(KeyBindings.DisplayName(BindAction.Etkilesim))} etkileşim   "
+                  + $"{k(KeyBindings.DisplayName(BindAction.Ofke))} öfke   {k("Esc")} menü";
         }
     }
 }

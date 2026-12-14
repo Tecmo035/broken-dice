@@ -121,6 +121,8 @@ namespace BrokenDice.Cinematics
 
             bool seen = GameProgress.SeenCinematics.Contains(id);
             CinematicRepeatMode mode = seen ? e.repeatMode : CinematicRepeatMode.Tam;
+            // Ayarlar > Oynanış: izlenmiş sinematikleri atla
+            if (seen && GameSettings.SkipSeenCinematics) mode = CinematicRepeatMode.Atla;
             // Oyuncu ölüyse (ölüm ekranı açık) sinematik oynamaz, sadece sonucu uygulanır
             PlayerRoot player = PlayerRoot.Instance;
             if (player != null && !player.Dice.IsAlive) mode = CinematicRepeatMode.Atla;

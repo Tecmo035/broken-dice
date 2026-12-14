@@ -287,7 +287,7 @@ namespace BrokenDice.Player
                 barFillImage.color = IsActive ? Color.Lerp(gold, Color.white, 0.25f + 0.25f * Mathf.Sin(Time.unscaledTime * 10f)) : gold * glow;
                 if (barLabel != null)
                 {
-                    string key = BrokenDice.Core.InputDevice.UsingGamepad ? "Y" : "F";
+                    string key = BrokenDice.Core.InputDevice.UsingGamepad ? "Y" : BrokenDice.Core.KeyBindings.DisplayName(BrokenDice.Core.BindAction.Ofke);
                     barLabel.text = IsActive ? "ÖFKE!" : full ? $"ÖFKE <color=#ffffff>[{key}]</color>" : "ÖFKE";
                 }
             }

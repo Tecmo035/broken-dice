@@ -78,7 +78,7 @@ namespace BrokenDice.Rooms
 
             if (promptLabel != null)
             {
-                string key = UIInput.UsingGamepad ? "X" : "E";
+                string key = UIInput.UsingGamepad ? "X" : BrokenDice.Core.KeyBindings.DisplayName(BrokenDice.Core.BindAction.Etkilesim);
                 promptLabel.text = near ? $"{data.displayName}\n<size=60%><color=#f2c24f>[{key}]</color> Konuş</size>" : data.displayName;
             }
 

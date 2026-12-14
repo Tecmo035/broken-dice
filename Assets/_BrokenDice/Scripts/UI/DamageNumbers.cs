@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using BrokenDice.Core;
 using UnityEngine;
 
 namespace BrokenDice.UI
@@ -114,7 +115,7 @@ namespace BrokenDice.UI
         /// </summary>
         public static void ShowDamage(Vector3 worldPosition, int amount, UITextKey key, float scale, Transform target = null)
         {
-            if (instance == null || instance.prefab == null) return;
+            if (instance == null || instance.prefab == null || !GameSettings.DamageNumbers) return;
             float side = instance.ReserveSideOffset(worldPosition, target);
             instance.SpawnDamage(worldPosition, amount.ToString(), key, scale, false, 0f, side, instance.damageRise);
         }
@@ -132,7 +133,7 @@ namespace BrokenDice.UI
             bool critical,
             Transform target = null)
         {
-            if (instance == null || instance.prefab == null) return;
+            if (instance == null || instance.prefab == null || !GameSettings.DamageNumbers) return;
             instance.SpawnDamage(
                 faceWorldPosition,
                 amount.ToString(),
@@ -150,7 +151,7 @@ namespace BrokenDice.UI
         /// </summary>
         public static void ShowRollFromDieFace(Vector3 faceWorldPosition, float dieRadius, int roll, bool isMax)
         {
-            if (instance == null || instance.prefab == null) return;
+            if (instance == null || instance.prefab == null || !GameSettings.DamageNumbers) return;
             instance.SpawnDamage(faceWorldPosition, roll.ToString(), UITextKey.DieResult, isMax ? 1.3f : 1f,
                 dieRadius > 0f, dieRadius, 0f, instance.riseDistance);
         }
@@ -158,6 +159,7 @@ namespace BrokenDice.UI
         /// <summary>Zarın attığı sonucu gösterir (en yüksek yüz biraz daha büyük).</summary>
         public static void ShowRoll(Vector3 worldPosition, int roll, bool isMax)
         {
+            if (!GameSettings.DamageNumbers) return;
             Show(worldPosition, roll.ToString(), UITextKey.DieResult, isMax ? 1.3f : 1f, 35f);
         }
 

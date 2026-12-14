@@ -60,6 +60,8 @@ namespace BrokenDice.VFX
         /// <summary>Verilen renk, şeffaflık, süre ve yoğunluk çarpanıyla tek seferlik tam ekran parlama başlatır.</summary>
         public void Flash(Color color, float maxAlpha, float duration, float intensity = 1f)
         {
+            // Erişilebilirlik: ekran parlamalarını azalt
+            if (BrokenDice.Core.GameSettings.ReduceFlashes) intensity *= 0.25f;
             float clampedIntensity = Mathf.Clamp(intensity, 0f, 2f);
             float effectiveAlpha = Mathf.Clamp(maxAlpha * clampedIntensity, 0f, MaxSafeAlpha);
             if (effectiveAlpha <= 0.001f || duration <= 0.001f) return;

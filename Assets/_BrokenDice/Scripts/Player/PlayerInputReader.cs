@@ -22,16 +22,16 @@ namespace BrokenDice.Player
         /// <summary>Saldırı tuşu basılı tutuluyor mu?</summary>
         public bool AttackHeld { get; private set; }
 
-        /// <summary>Kaçınma tuşuna bu karede basıldı mı? (Space)</summary>
+        /// <summary>Kaçınma tuşuna bu karede basıldı mı? (varsayılan Space)</summary>
         public bool DashPressed { get; private set; }
 
-        /// <summary>Geri çağırma tuşuna bu karede basıldı mı? (sağ tık / Q, kolda LT)</summary>
+        /// <summary>Geri çağırma tuşuna bu karede basıldı mı? (sağ tık / varsayılan Q, kolda LT)</summary>
         public bool RecallPressed { get; private set; }
 
-        /// <summary>Etkileşim tuşuna bu karede basıldı mı? (E)</summary>
+        /// <summary>Etkileşim tuşuna bu karede basıldı mı? (varsayılan E)</summary>
         public bool InteractPressed { get; private set; }
 
-        /// <summary>Öfke (ulti) tuşuna bu karede basıldı mı? (F, kolda Y ya da sağ çubuğa basma)</summary>
+        /// <summary>Öfke (ulti) tuşuna bu karede basıldı mı? (varsayılan F, kolda Y ya da sağ çubuğa basma)</summary>
         public bool UltPressed { get; private set; }
 
         /// <summary>Sağ çubuk nişanı (kol). Kullanılmıyorsa sıfır.</summary>
@@ -53,7 +53,6 @@ namespace BrokenDice.Player
 
         private InputAction moveAction;
         private InputAction attackAction;
-        private InputAction dashAction;
 
         private void OnEnable()
         {
@@ -63,7 +62,6 @@ namespace BrokenDice.Player
 
             moveAction = actions.FindAction("Player/Move");
             attackAction = actions.FindAction("Player/Attack");
-            dashAction = actions.FindAction("Player/Jump"); // Space tuşu kaçınma hamlesi olarak kullanılıyor
             actions.FindActionMap("Player")?.Enable();
         }
 
@@ -104,27 +102,24 @@ namespace BrokenDice.Player
                 ? attackAction.IsPressed() && !fromPad
                 : mouse != null && mouse.leftButton.isPressed;
 
-            DashPressed = dashAction != null
-                ? dashAction.WasPressedThisFrame()
-                : keyboard != null && keyboard.spaceKey.wasPressedThisFrame;
+            // Klavye tuşları Ayarlar > Kontroller'den atanır (varsayılan: Space kaçınma, E etkileşim, Q geri çağırma, F öfke)
+            DashPressed = BrokenDice.Core.KeyBindings.WasPressed(BrokenDice.Core.BindAction.Kacinma);
 
-            // Geri çağırma: sağ tık ya da Q
-            RecallPressed = (mouse != null && mouse.rightButton.wasPressedThisFrame) || (keyboard != null && keyboard.qKey.wasPressedThisFrame);
+            // Geri çağırma: sağ tık her zaman, ayrıca atanan tuş
+            RecallPressed = (mouse != null && mouse.rightButton.wasPressedThisFrame) || BrokenDice.Core.KeyBindings.WasPressed(BrokenDice.Core.BindAction.GeriCagirma);
 
-            // Şablondaki Interact aksiyonu "basılı tut" etkileşimli olabildiği için E tuşu doğrudan okunuyor
-            InteractPressed = keyboard != null && keyboard.eKey.wasPressedThisFrame;
-
-            // Öfke (ulti): F
-            UltPressed = keyboard != null && keyboard.fKey.wasPressedThisFrame;
+            InteractPressed = BrokenDice.Core.KeyBindings.WasPressed(BrokenDice.Core.BindAction.Etkilesim);
+            UltPressed = BrokenDice.Core.KeyBindings.WasPressed(BrokenDice.Core.BindAction.Ofke);
 
             // Oyun kolu: aksiyon dosyasından bağımsız, tam düzen burada garanti edilir
             //   Sol çubuk hareket · Sağ çubuk nişan · RT/RB zar at · LT geri çağır · A/LB kaçınma · X etkileşim · Y/R3 öfke
             Gamepad pad = Gamepad.current;
             if (pad != null)
             {
-                Vector2 stick = BrokenDice.Core.InputDevice.ReadStick(pad.leftStick);
+                float deadzone = BrokenDice.Core.GameSettings.StickDeadzone;
+                Vector2 stick = BrokenDice.Core.InputDevice.ReadStick(pad.leftStick, deadzone);
                 if (stick.sqrMagnitude > Move.sqrMagnitude) Move = stick;
-                AimStick = BrokenDice.Core.InputDevice.ReadStick(pad.rightStick);
+                AimStick = BrokenDice.Core.InputDevice.ReadStick(pad.rightStick, deadzone);
 
                 AttackPressed |= pad.rightTrigger.wasPressedThisFrame || pad.rightShoulder.wasPressedThisFrame;
                 AttackHeld |= pad.rightTrigger.isPressed || pad.rightShoulder.isPressed;

@@ -18,6 +18,12 @@ namespace BrokenDice.Combat
         public static void Play(float timeScale, float realDuration)
         {
             if (realDuration <= 0f || BrokenDice.Core.GamePause.IsPaused) return;
+            // Erişilebilirlik: ağır çekim hem hafifler hem kısalır
+            if (BrokenDice.Core.GameSettings.ReduceSlowMotion)
+            {
+                timeScale = Mathf.Lerp(timeScale, 1f, 0.6f);
+                realDuration *= 0.5f;
+            }
             if (instance == null) instance = new GameObject("[SlowMotion]").AddComponent<SlowMotion>();
 
             instance.scale = Mathf.Clamp(timeScale, 0.05f, 1f);

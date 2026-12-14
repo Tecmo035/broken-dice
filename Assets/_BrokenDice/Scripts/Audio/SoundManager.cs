@@ -169,7 +169,8 @@ namespace BrokenDice.Audio
             {
                 case SoundBus.Muzik: return master * GameSettings.MusicVolume;
                 case SoundBus.Ambiyans: return master * GameSettings.AmbienceVolume;
-                default: return master * GameSettings.SfxVolume; // efekt ve arayüz
+                case SoundBus.Arayuz: return master * GameSettings.UiVolume;
+                default: return master * GameSettings.SfxVolume;
             }
         }
 

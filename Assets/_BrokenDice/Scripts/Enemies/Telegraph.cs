@@ -51,6 +51,27 @@ namespace BrokenDice.Enemies
         {
             if (fill != null) fillThickness = fill.localScale.y;
             ApplyFill(0f);
+            if (BrokenDice.Core.GameSettings.HighContrastTelegraphs) ApplyHighContrast();
+        }
+
+        /// <summary>
+        /// Erişilebilirlik: uyarı rengi zeminden kolay ayrılan parlak sarıya döner (şeffaflık korunur, en az %55).
+        /// Malzeme kopyalanmaz; renk MaterialPropertyBlock ile verilir.
+        /// </summary>
+        private void ApplyHighContrast()
+        {
+            MaterialPropertyBlock block = new MaterialPropertyBlock();
+            foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
+            {
+                Material m = r.sharedMaterial;
+                if (m == null) continue;
+                string prop = m.HasProperty("_BaseColor") ? "_BaseColor" : m.HasProperty("_Color") ? "_Color" : null;
+                if (prop == null) continue;
+                float alpha = Mathf.Max(m.GetColor(prop).a, 0.55f);
+                r.GetPropertyBlock(block);
+                block.SetColor(prop, new Color(1f, 0.9f, 0f, alpha));
+                r.SetPropertyBlock(block);
+            }
         }
 
         public void SetCircle(Vector3 center, float radius)

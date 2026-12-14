@@ -84,7 +84,7 @@ namespace BrokenDice.UI
             if (promptRoot != null) promptRoot.SetActive(show);
             if (show && promptText != null)
             {
-                string key = UIInput.UsingGamepad ? "X" : "E";
+                string key = UIInput.UsingGamepad ? "X" : BrokenDice.Core.KeyBindings.DisplayName(BrokenDice.Core.BindAction.Etkilesim);
                 promptText.text = $"<color=#f2c24f>[{key}]</color>  {nearest.Prompt}";
             }
 

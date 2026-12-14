@@ -15,7 +15,8 @@ namespace BrokenDice.UI
     ///
     /// Kontroller (oyun duraklatılmışken de çalışır):
     ///   Klavye: W/S ya da oklar gez, A/D ya da sol/sağ değer değiştir, Enter/Space seç, Esc geri
-    ///   Kol: D-pad / sol çubuk gez, A seç, B geri · Fare: üstüne gel, tıkla
+    ///   Kol: D-pad / sol çubuk gez, A seç, B geri · Fare: üstüne gel, tıkla, tekerlekle kaydır
+    /// Satırlar görünür alana sığmazsa liste seçili satırı takip ederek kayar.
     /// </summary>
     public class MenuPanel : MonoBehaviour
     {
@@ -28,8 +29,17 @@ namespace BrokenDice.UI
             public TMP_Text text;
         }
 
+        // Satır yüksekliği + satır aralığı (kaydırma hesabı için)
+        private const float RowHeight = 58f;
+        private const float RowSpacing = 10f;
+        private const float RowStep = RowHeight + RowSpacing;
+
         private readonly List<Row> rows = new List<Row>();
+        private RectTransform viewport;
         private RectTransform list;
+        private TMP_Text moreAbove, moreBelow;
+        private int scrollTop;
+        private Func<bool> capture;
         private TMP_Text titleText;
         private TMP_Text subtitleText;
         private TMP_Text footerText;
@@ -77,18 +87,35 @@ namespace BrokenDice.UI
             panel.subtitleText = Text(UI("Subtitle", go.transform), UITextKey.Body, "");
             Band(panel.subtitleText.rectTransform, 195f, 245f);
 
-            GameObject listObj = UI("List", go.transform);
+            // Görünür alan: içindeki liste kayar, taşan satırlar kırpılır
+            GameObject viewObj = UI("Viewport", go.transform);
+            panel.viewport = (RectTransform)viewObj.transform;
+            panel.viewport.anchorMin = panel.viewport.anchorMax = new Vector2(0.5f, 0.5f);
+            panel.viewport.pivot = new Vector2(0.5f, 1f);
+            panel.viewport.anchoredPosition = new Vector2(0f, 140f);
+            panel.viewport.sizeDelta = new Vector2(1000f, 500f);
+            viewObj.AddComponent<RectMask2D>();
+
+            GameObject listObj = UI("List", viewObj.transform);
             panel.list = (RectTransform)listObj.transform;
-            panel.list.anchorMin = panel.list.anchorMax = new Vector2(0.5f, 0.5f);
+            panel.list.anchorMin = panel.list.anchorMax = new Vector2(0.5f, 1f);
             panel.list.pivot = new Vector2(0.5f, 1f);
-            panel.list.anchoredPosition = new Vector2(0f, 140f);
-            panel.list.sizeDelta = new Vector2(900f, 600f);
+            panel.list.anchoredPosition = Vector2.zero;
+            panel.list.sizeDelta = new Vector2(1000f, 0f);
+            ContentSizeFitter fitter = listObj.AddComponent<ContentSizeFitter>();
+            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             VerticalLayoutGroup v = listObj.AddComponent<VerticalLayoutGroup>();
-            v.spacing = 10f;
+            v.spacing = RowSpacing;
             v.childAlignment = TextAnchor.UpperCenter;
             v.childControlWidth = v.childControlHeight = true;
             v.childForceExpandWidth = true;
             v.childForceExpandHeight = false;
+
+            // Listenin üstünde/altında daha fazla satır olduğunu gösteren işaretler
+            panel.moreAbove = Text(UI("MoreAbove", viewObj.transform), UITextKey.Hint, "· · ·");
+            Edge(panel.moreAbove.rectTransform, true);
+            panel.moreBelow = Text(UI("MoreBelow", viewObj.transform), UITextKey.Hint, "· · ·");
+            Edge(panel.moreBelow.rectTransform, false);
 
             panel.footerText = Text(UI("Footer", go.transform), UITextKey.Hint, "");
             Band(panel.footerText.rectTransform, -420f, -370f);
@@ -106,7 +133,7 @@ namespace BrokenDice.UI
         /// <summary>Satır listesinin dikey konumunu değiştirir (listenin üst kenarı, ekran ortasına göre).</summary>
         public void SetListTop(float y)
         {
-            if (list != null) list.anchoredPosition = new Vector2(list.anchoredPosition.x, y);
+            if (viewport != null) viewport.anchoredPosition = new Vector2(viewport.anchoredPosition.x, y);
         }
 
         public void Clear()
@@ -114,7 +141,28 @@ namespace BrokenDice.UI
             foreach (Row r in rows) if (r.text != null) Destroy(r.text.gameObject);
             rows.Clear();
             selected = 0;
+            scrollTop = 0;
+            capture = null;
         }
+
+        /// <summary>Seçili satırın sırası (sayfa yenilenince konumu korumak için).</summary>
+        public int Selected
+        {
+            get => selected;
+            set { selected = Mathf.Clamp(value, 0, Mathf.Max(0, rows.Count - 1)); Refresh(); }
+        }
+
+        /// <summary>
+        /// Yakalama modu (ör. tuş atama): verilen işlev her kare çağrılır, true dönene kadar menü gezintisi durur.
+        /// </summary>
+        public void BeginCapture(Func<bool> poll)
+        {
+            capture = poll;
+            openedFrame = Time.frameCount; // tetikleyen tuş aynı karede yakalanmasın
+            Refresh();
+        }
+
+        public bool Capturing => capture != null;
 
         public void AddButton(string label, Action onConfirm)
         {
@@ -127,6 +175,12 @@ namespace BrokenDice.UI
             AddRow(new Row { label = label, valueLabel = valueLabel, onChange = onChange, onConfirm = () => onChange(1) });
         }
 
+        /// <summary>Değeri gösteren ama sol/sağ ile değişmeyen buton (ör. tuş atama: seçince tuş beklenir).</summary>
+        public void AddValueButton(string label, Func<string> valueLabel, Action onConfirm)
+        {
+            AddRow(new Row { label = label, valueLabel = valueLabel, onConfirm = onConfirm });
+        }
+
         private void AddRow(Row row)
         {
             TMP_Text text = Text(UI("Row", list), UITextKey.Prompt, row.label);
@@ -134,10 +188,10 @@ namespace BrokenDice.UI
             text.fontSize = 34f;
             text.richText = true;
             LayoutElement le = text.gameObject.AddComponent<LayoutElement>();
-            le.preferredHeight = 58f;
+            le.preferredHeight = RowHeight;
             MenuRowPointer pointer = text.gameObject.AddComponent<MenuRowPointer>();
             int index = rows.Count;
-            pointer.Hovered = () => { if (!UIInput.UsingGamepad) { selected = index; Refresh(); } };
+            pointer.Hovered = () => { if (!UIInput.UsingGamepad && capture == null) { selected = index; Refresh(); } };
             pointer.Clicked = () => { selected = index; Activate(); };
             row.text = text;
             rows.Add(row);
@@ -167,6 +221,12 @@ namespace BrokenDice.UI
             }
             if (Time.frameCount == openedFrame || rows.Count == 0) return;
 
+            if (capture != null)
+            {
+                if (capture()) { capture = null; Refresh(); }
+                return;
+            }
+
             int v = Vertical();
             if (v != 0)
             {
@@ -189,7 +249,7 @@ namespace BrokenDice.UI
 
         private void Activate()
         {
-            if (selected < 0 || selected >= rows.Count) return;
+            if (selected < 0 || selected >= rows.Count || capture != null) return;
             Haptics.UiConfirm();
             rows[selected].onConfirm?.Invoke();
             Refresh();
@@ -198,11 +258,13 @@ namespace BrokenDice.UI
         /// <summary>Satır yazılarını ve vurguyu yeniler (seçenek değerleri değişince de çağrılır).</summary>
         public void Refresh()
         {
+            UpdateScroll();
             for (int i = 0; i < rows.Count; i++)
             {
                 Row r = rows[i];
                 if (r.text == null) continue;
-                string label = r.valueLabel != null ? $"{r.label}:  <b>{r.valueLabel()}</b>" : r.label;
+                string value = r.valueLabel != null ? r.valueLabel() : null;
+                string label = string.IsNullOrEmpty(value) ? r.label : $"{r.label}:  <b>{value}</b>";
                 bool sel = i == selected;
                 if (sel && r.onChange != null) label = $"<color=#8a7f6a>‹</color>  {label}  <color=#8a7f6a>›</color>";
                 r.text.text = sel ? $"<color=#f2c24f>{label}</color>" : label;
@@ -210,10 +272,31 @@ namespace BrokenDice.UI
             }
         }
 
+        /// <summary>Seçili satır görünür alanda kalacak şekilde listeyi kaydırır.</summary>
+        private void UpdateScroll()
+        {
+            if (viewport == null || list == null) return;
+            int visible = Mathf.Max(1, Mathf.FloorToInt((viewport.rect.height + RowSpacing) / RowStep));
+            int maxTop = Mathf.Max(0, rows.Count - visible);
+            if (selected < scrollTop) scrollTop = selected;
+            else if (selected >= scrollTop + visible) scrollTop = selected - visible + 1;
+            scrollTop = Mathf.Clamp(scrollTop, 0, maxTop);
+            list.anchoredPosition = new Vector2(0f, scrollTop * RowStep);
+            if (moreAbove != null) moreAbove.enabled = scrollTop > 0;
+            if (moreBelow != null) moreBelow.enabled = scrollTop < maxTop;
+        }
+
         private int Vertical()
         {
             Keyboard kb = Keyboard.current;
             Gamepad pad = Gamepad.current;
+            Mouse mouse = Mouse.current;
+            if (mouse != null)
+            {
+                float wheel = mouse.scroll.ReadValue().y;
+                if (wheel > 0.01f) return -1;
+                if (wheel < -0.01f) return 1;
+            }
             if (kb != null)
             {
                 if (kb.upArrowKey.wasPressedThisFrame || kb.wKey.wasPressedThisFrame) return -1;
@@ -295,6 +378,16 @@ namespace BrokenDice.UI
             rt.anchorMax = new Vector2(1f, 0.5f);
             rt.offsetMin = new Vector2(0f, yMin);
             rt.offsetMax = new Vector2(0f, yMax);
+        }
+
+        /// <summary>Görünür alanın üst ya da alt kenarına yapışık ince şerit.</summary>
+        private static void Edge(RectTransform rt, bool top)
+        {
+            rt.anchorMin = new Vector2(0f, top ? 1f : 0f);
+            rt.anchorMax = new Vector2(1f, top ? 1f : 0f);
+            rt.pivot = new Vector2(0.5f, top ? 1f : 0f);
+            rt.anchoredPosition = Vector2.zero;
+            rt.sizeDelta = new Vector2(0f, 16f);
         }
 
         private static TMP_Text Text(GameObject go, UITextKey key, string value)

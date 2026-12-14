@@ -19,14 +19,28 @@ namespace BrokenDice.UI
 
         public RectTransform Rect { get; private set; }
 
+        private CanvasGroup group;
+
         private void Awake()
         {
             instance = this;
             Rect = (RectTransform)transform;
+            group = GetComponent<CanvasGroup>();
+            if (group == null) group = gameObject.AddComponent<CanvasGroup>();
+            group.blocksRaycasts = false;
+            ApplySetting();
+            BrokenDice.Core.GameSettings.Changed += ApplySetting;
+        }
+
+        /// <summary>Ayarlar > Oynanış > Düşman can barları.</summary>
+        private void ApplySetting()
+        {
+            if (group != null) group.alpha = BrokenDice.Core.GameSettings.EnemyHealthBars ? 1f : 0f;
         }
 
         private void OnDestroy()
         {
+            BrokenDice.Core.GameSettings.Changed -= ApplySetting;
             barsByAnchor.Clear();
             if (instance == this) instance = null;
         }

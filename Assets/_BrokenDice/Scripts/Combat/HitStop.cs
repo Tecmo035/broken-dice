@@ -18,6 +18,8 @@ namespace BrokenDice.Combat
         /// <summary>Oyunu verilen süre (gerçek zaman, saniye) boyunca dondurur. Üst üste gelirse uzun olan geçerli.</summary>
         public static void Play(float duration)
         {
+            // Erişilebilirlik: vuruş donması kısalır
+            if (BrokenDice.Core.GameSettings.ReduceSlowMotion) duration *= 0.35f;
             if (duration <= 0f || BrokenDice.Core.GamePause.IsPaused) return;
 
             if (instance == null)
