@@ -52,6 +52,9 @@ namespace BrokenDice.Rooms
 
         [Header("Hasar")]
         [SerializeField, Tooltip("Açık: vurulunca çatlayan zar hemen geri gelir (affedici). Kapalı: çatlak zar kaybolur.")] private bool crackedDiceReturn = true;
+        [SerializeField, Tooltip("Engele çarpınca geri itilme mesafesi (birim).")] private float hitKnockback = 1.2f;
+        [SerializeField, Range(0f, 1f), Tooltip("Çarpınca koşu hızının düştüğü oran (0,4 = hızın %40'ı).")] private float hitSlowdown = 0.4f;
+        [SerializeField, Tooltip("Yavaşlamanın normale dönme süresi (sn).")] private float hitSlowDuration = 0.6f;
 
         private struct Obstacle
         {
@@ -75,6 +78,7 @@ namespace BrokenDice.Rooms
         private int lane;
         private int lastInputSign;
         private float jumpTimer;
+        private float slowTimer;
         private float attackTimer;
         private bool running;
         private Action finished;
@@ -146,6 +150,13 @@ namespace BrokenDice.Rooms
             float progress = Mathf.Clamp01(z / length);
             float speed = runSpeed * Mathf.Lerp(1f, endSpeedMultiplier, progress);
 
+            // Çarpma sonrası yavaşlama: hız kısa sürede normale döner
+            if (slowTimer > 0f)
+            {
+                slowTimer -= dt;
+                speed *= Mathf.Lerp(1f, hitSlowdown, Mathf.Clamp01(slowTimer / hitSlowDuration));
+            }
+
             // Şerit değiştirme: yatay girdinin her yeni itişi bir şerit
             float h = input.Locked ? 0f : input.Move.x;
             int sign = h > 0.5f ? 1 : h < -0.5f ? -1 : 0;
@@ -201,19 +212,35 @@ namespace BrokenDice.Rooms
                 if (o.z < fromZ - 0.01f) { o.resolved = true; obstacles[i] = o; continue; }
                 o.resolved = true;
                 obstacles[i] = o;
-                if (o.low && jumpTimer <= 0f) Hit("ÇARPTIN");
-                else if (!o.low && o.blocked[CurrentLane]) Hit("DUVAR");
+                if (o.low && jumpTimer <= 0f) Hit("ÇARPTIN", true);
+                else if (!o.low && o.blocked[CurrentLane]) Hit("DUVAR", true);
             }
         }
 
-        private void Hit(string label)
+        /// <summary>
+        /// Çarpma: geri bildirim (yazı, sarsıntı, titreşim, engelde geri itilme ve yavaşlama) dokunulmazken de verilir
+        /// (ölümsüz mod, vuruş sonrası kısa dokunulmazlık); hasar sadece dokunulmaz değilken uygulanır.
+        /// </summary>
+        private void Hit(string label, bool solidObstacle = false)
         {
-            if (player == null || player.Dice.IsInvulnerable) return;
-            if (!player.Dice.TakeDamage(new DamageInfo(1, player.transform.position + Vector3.up, gameObject))) return;
+            if (player == null || !player.Dice.IsAlive) return;
+
+            bool damaged = player.Dice.TakeDamage(new DamageInfo(1, player.transform.position + Vector3.up, gameObject));
             DamageNumbers.Show(player.transform.position + Vector3.up * 2.6f, label, UITextKey.Hint, 1.1f, 40f);
-            if (IsometricCameraRig.Main != null) IsometricCameraRig.Main.Shake(0.35f, 0.2f);
+            if (IsometricCameraRig.Main != null) IsometricCameraRig.Main.Shake(damaged ? 0.35f : 0.2f, 0.2f);
+            BrokenDice.Core.Haptics.Play(0.5f, 0.8f, 0.15f);
+
+            // Katı engele çarpınca oyuncu geri sekip yavaşlar (engelin içinden aynı hızla geçmesin)
+            if (solidObstacle)
+            {
+                z = Mathf.Max(0f, z - hitKnockback);
+                slowTimer = hitSlowDuration;
+                jumpTimer = 0f;
+                PlacePlayer();
+            }
+
             // Koşarken çatlak zarı almak için durulamaz: geri gelir ya da kaybolur
-            if (player.Dice.IsAlive) StartCoroutine(ResolveCracked());
+            if (damaged && player.Dice.IsAlive) StartCoroutine(ResolveCracked());
         }
 
         private IEnumerator ResolveCracked()

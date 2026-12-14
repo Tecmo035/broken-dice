@@ -1415,6 +1415,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2cf98e309d777c248934f30138e013de, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BrokenDice.Core.RuntimeNavMeshBaker
+  obstacleTopThreshold: 0.3
 --- !u!114 &1380876181
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2166,6 +2167,14 @@ PrefabInstance:
       propertyPath: m_SizeDelta.y
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 4634009409773383864, guid: 18069524144c20249aa1f41006ea65a2, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4283417330
+      objectReference: {fileID: 0}
+    - target: {fileID: 4634009409773383864, guid: 18069524144c20249aa1f41006ea65a2, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
     - target: {fileID: 4833933326361472935, guid: 18069524144c20249aa1f41006ea65a2, type: 3}
       propertyPath: m_fontColor32.rgba
       value: 4286616734
@@ -2179,6 +2188,18 @@ PrefabInstance:
       value: 4289249228
       objectReference: {fileID: 0}
     - target: {fileID: 5771030462633807461, guid: 18069524144c20249aa1f41006ea65a2, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
+    - target: {fileID: 6180364432046587004, guid: 18069524144c20249aa1f41006ea65a2, type: 3}
+      propertyPath: m_SizeDelta.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6180364432046587004, guid: 18069524144c20249aa1f41006ea65a2, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6432342947747005501, guid: 18069524144c20249aa1f41006ea65a2, type: 3}
       propertyPath: m_TextStyleHashCode
       value: -1183493901
       objectReference: {fileID: 0}
